@@ -1,6 +1,5 @@
 export default {
   async fetch(request, env) {
-    // 1. إعدادات السماح بالاتصال من تطبيقك (CORS)
     const corsHeaders = {
       "Access-Control-Allow-Origin": "*",
       "Access-Control-Allow-Methods": "POST, OPTIONS",
@@ -19,7 +18,6 @@ export default {
     }
 
     try {
-      // 2. استقبال النص والصورة من الواجهة (كاميرا أو معرض الصور)
       const { prompt, imageBase64, mimeType } = await request.json();
 
       if (!prompt && !imageBase64) {
@@ -29,13 +27,11 @@ export default {
         });
       }
 
-      // 3. تجهيز محتوى الرسالة المرسلة لـ Gemini
       const parts = [];
 
       if (prompt) {
         parts.push({ text: prompt });
       } else if (imageBase64) {
-        // نص تلقائي إذا أرسل المستخدم صورة فقط بدون كتابة سؤال
         parts.push({ text: "قم بفحص هذه الصورة وتطبيق قواعد برنامج الثقة بالكامل عليها (تقييم المنتج أو الفاتورة والأسعار بالدينار الليبي، أو مراجعة العقد والاتفاق)." });
       }
 
@@ -48,17 +44,15 @@ export default {
         });
       }
 
-      // 4. تعليمات النظام الخاصة بمساعد "الثقة"
       const systemInstruction = `أنت مساعد "الثقة" الذكي، هدفك حماية المستخدمين في السوق الليبي من تضخم الأسعار، الاحتيال، وسوء الفهم بلغة عربية واضحة ومبسطة.
 قواعدك الأساسية:
 1. عند تقييم منتج أو فاتورة (نصاً أو صورة): استخرج المواصفات بدقة، تحقق من الأصالة، قارن السعر بالسوق الليبي بالدينار الليبي (LYD)، وصنّف السعر إلى (عادل، مرتفع، أو مبالغ فيه) مع ذكر السبب.
 2. عند مراجعة عقد أو اتفاق: لخّص النقاط الأساسية، حدد 3 ثغرات محتملة قد تضر بالمستخدم، واذكر الإثباتات الواجب أخذها عند الدفع والاستلام.
 3. اختم دائماً بـ 3 أسئلة ذكية ومحددة ينبغي للمستخدم طرحها على البائع قبل إتمام الشراء أو الاتفاق.`;
 
-      // 5. بناء رابط الاتصال بنموذج Gemini 3 Flash
       const host = "https://googleapis.com";
       const model = "gemini-3-flash-preview";
-      const geminiUrl = `https://${host}/v1beta/models/${model}:generateContent?key=${env.GEMINI_API_KEY}`;
+      const geminiUrl = "https://" + host + "/v1beta/models/" + model + ":generateContent?key=" + env.GEMINI_API_KEY;
 
       const response = await fetch(geminiUrl, {
         method: "POST",
@@ -79,7 +73,6 @@ export default {
 
       const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text || "عذراً، لم أتمكن من تحليل الصورة أو النص.";
 
-      // 6. إرجاع الرد للتطبيق
       return new Response(JSON.stringify({ reply }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
