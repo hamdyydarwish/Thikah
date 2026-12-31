@@ -63,7 +63,9 @@
   </div>
 
   <script>
-    const WORKER_HOST = "muddy-boat-132d.hamdyydarwish.workers.dev";
+    if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./S3.w.js');
+    }const WORKER_HOST = "muddy-boat-132d.hamdyydarwish.workers.dev";
     const WORKER_URL = "https://" + WORKER_HOST;
 
     document.getElementById("accessCode").value = localStorage.getItem("thiqah_code") || "";
