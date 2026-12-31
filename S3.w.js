@@ -49,9 +49,12 @@ export default {
           },
         });
       }
-
-      const geminiUrl = `https://googleapis.com{env.GEMINI_API_KEY}`;
+const host = googleapis.com";
+const path = "/v1beta/models/gemini-2.5-flash:generateContent";
+const geminiUrl = "https://" + host + path + "?key=" + env.GEMINI_API_KEY;
       
+
+
       const response = await fetch(geminiUrl, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
