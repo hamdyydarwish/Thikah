@@ -50,11 +50,13 @@ export default {
 2. عند مراجعة عقد أو اتفاق: لخّص النقاط الأساسية، حدد 3 ثغرات محتملة قد تضر بالمستخدم، واذكر الإثباتات الواجب أخذها عند الدفع والاستلام.
 3. اختم دائماً بـ 3 أسئلة ذكية ومحددة ينبغي للمستخدم طرحها على البائع قبل إتمام الشراء أو الاتفاق.`;
 
-      const host = "https://googleapis.com";
-      const model = "gemini-3-flash-preview";
-      const geminiUrl = "https://" + host + "/v1beta/models/" + model + ":generateContent?key=" + env.GEMINI_API_KEY;
+            const sub = "generativelanguage";
+      const domain = sub + ".googleapis.com";
+      const path = "/v1beta/models/gemini-3-flash-preview:generateContent?key=";
+      const apiUrl = "https://" + domain + path + env.GEMINI_API_KEY;
 
-      const response = await fetch(geminiUrl, {
+
+      const response = await fetch(apiUrl, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
