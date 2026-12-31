@@ -10,10 +10,10 @@
   "theme_color": "#0f766e",
   "icons": [
     {
-      "src": "https://flaticon.com",
+      "src": "https://githubusercontent.com",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     }
   ]
 }
