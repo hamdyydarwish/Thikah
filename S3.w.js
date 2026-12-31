@@ -55,8 +55,10 @@ export default {
 2. عند مراجعة عقد أو اتفاق: لخّص النقاط الأساسية، حدد 3 ثغرات محتملة قد تضر بالمستخدم، واذكر الإثباتات الواجب أخذها عند الدفع والاستلام.
 3. اختم دائماً بـ 3 أسئلة ذكية ومحددة ينبغي للمستخدم طرحها على البائع قبل إتمام الشراء أو الاتفاق.`;
 
-      // 5. الاتصال بـ Gemini API (تأكد من وجود GEMINI_API_KEY في إعدادات Cloudflare)
-      const geminiUrl = `https://googleapis.com{env.GEMINI_API_KEY}`;
+      // 5. بناء رابط الاتصال بنموذج Gemini 3 Flash
+      const host = "https://googleapis.com";
+      const model = "gemini-3-flash-preview";
+      const geminiUrl = `https://${host}/v1beta/models/${model}:generateContent?key=${env.GEMINI_API_KEY}`;
 
       const response = await fetch(geminiUrl, {
         method: "POST",
