@@ -1,44 +1,42 @@
 export default {
   async fetch(request, env) {
+    // 1. إعدادات السماح بالاتصال من تطبيقك (CORS)
+    const corsHeaders = {
+      "Access-Control-Allow-Origin": "*",
+      "Access-Control-Allow-Methods": "POST, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type",
+    };
+
     if (request.method === "OPTIONS") {
-      return new Response(null, {
-        headers: {
-          "Access-Control-Allow-Origin": "*",
-          "Access-Control-Allow-Methods": "POST, OPTIONS",
-          "Access-Control-Allow-Headers": "Content-Type, Authorization",
-        },
-      });
+      return new Response(null, { headers: corsHeaders });
     }
 
     if (request.method !== "POST") {
-      return new Response("تطبيق الثقة يعمل بنجاح!", { status: 200 });
+      return new Response(JSON.stringify({ error: "Method not allowed" }), {
+        status: 405,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
 
     try {
-      const body = await request.json();
-      const { prompt, imageBase64, mimeType, accessCode } = body;
+      // 2. استقبال النص والصورة من الواجهة (كاميرا أو معرض الصور)
+      const { prompt, imageBase64, mimeType } = await request.json();
 
-      if (env.ACCESS_CODE && accessCode !== env.ACCESS_CODE) {
-        return new Response(JSON.stringify({ error: "رمز التفعيل غير صحيح" }), {
-          status: 401,
-          headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" },
+      if (!prompt && !imageBase64) {
+        return new Response(JSON.stringify({ error: "الرجاء إدخال نص أو التقاط صورة" }), {
+          status: 400,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
 
-      const systemInstruction = `أنت المساعد الذكي لبرنامج "الثقة"، مهمتك حماية المستهلك في السوق الليبي من الغلاء، الغش، وسوء الفهم، بلغة عربية واضحة وبسيطة.
-قواعد العمل:
-1. تقييم المنتجات والأسعار (بالدينار الليبي): استخرج المواصفات، تحقق من الأصالة (مقلد/مجدد/أصلي)، قارن السعر بالسوق الليبي وصنفه إلى: (سعر عادل / مرتفع قليلاً / مبالغ فيه) مع السبب.
-2. مراجعة الفواتير والاتفاقات: لخّص النقاط الأساسية (الإجمالي، طريقة الدفع كاش أو صك أو بطاقة، الضمان)، وحدد أهم (3 ثغرات محتملة)، واذكر الإثباتات المطلوبة عند الدفع والاستلام.
-3. الأسئلة الذكية: زوّد المستخدم دائماً بـ (3 أسئلة ذكية) يطرحها على البائع قبل الشراء.
-4. الكاميرا والبث المباشر:
-- في الصور الثابتة: حلل الفاتورة أو المنتج بدقة عالية، واطلب إعادة التصوير إذا كانت غير واضحة.
-- في وضع البث المباشر/الصوتي: اجعل ردك قصيراً ومباشراً ومناسباً للاستماع الصوتي، ووجّه المستخدم لتقريب الكاميرا من السعر أو التفاصيل.`;
-
+      // 3. تجهيز محتوى الرسالة المرسلة لـ Gemini
       const parts = [];
+
       if (prompt) {
         parts.push({ text: prompt });
       } else if (imageBase64) {
-        parts.push({ text: "افحص هذه الصورة وفق قواعد برنامج الثقة بالكامل." });
+        // نص تلقائي إذا أرسل المستخدم صورة فقط بدون كتابة سؤال
+        parts.push({ text: "قم بفحص هذه الصورة وتطبيق قواعد برنامج الثقة بالكامل عليها (تقييم المنتج أو الفاتورة والأسعار بالدينار الليبي، أو مراجعة العقد والاتفاق)." });
       }
 
       if (imageBase64 && mimeType) {
@@ -49,32 +47,45 @@ export default {
           },
         });
       }
-const host = googleapis.com";
-const path = "/v1beta/models/gemini-2.5-flash:generateContent";
-const geminiUrl = "https://" + host + path + "?key=" + env.GEMINI_API_KEY;
-      
 
+      // 4. تعليمات النظام الخاصة بمساعد "الثقة"
+      const systemInstruction = `أنت مساعد "الثقة" الذكي، هدفك حماية المستخدمين في السوق الليبي من تضخم الأسعار، الاحتيال، وسوء الفهم بلغة عربية واضحة ومبسطة.
+قواعدك الأساسية:
+1. عند تقييم منتج أو فاتورة (نصاً أو صورة): استخرج المواصفات بدقة، تحقق من الأصالة، قارن السعر بالسوق الليبي بالدينار الليبي (LYD)، وصنّف السعر إلى (عادل، مرتفع، أو مبالغ فيه) مع ذكر السبب.
+2. عند مراجعة عقد أو اتفاق: لخّص النقاط الأساسية، حدد 3 ثغرات محتملة قد تضر بالمستخدم، واذكر الإثباتات الواجب أخذها عند الدفع والاستلام.
+3. اختم دائماً بـ 3 أسئلة ذكية ومحددة ينبغي للمستخدم طرحها على البائع قبل إتمام الشراء أو الاتفاق.`;
+
+      // 5. الاتصال بـ Gemini API (تأكد من وجود GEMINI_API_KEY في إعدادات Cloudflare)
+      const geminiUrl = `https://googleapis.com{env.GEMINI_API_KEY}`;
 
       const response = await fetch(geminiUrl, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          system_instruction: { parts: [{ text: systemInstruction }] },
+          system_instruction: {
+            parts: [{ text: systemInstruction }],
+          },
           contents: [{ parts: parts }],
         }),
       });
 
       const data = await response.json();
-      const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text || "عذراً، لم أتمكن من قراءة الرد. تأكد من المفتاح أو جودة الإنترنت.";
 
+      if (!response.ok) {
+        throw new Error(data.error?.message || "حدث خطأ أثناء الاتصال بخادم الذكاء الاصطناعي");
+      }
+
+      const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text || "عذراً، لم أتمكن من تحليل الصورة أو النص.";
+
+      // 6. إرجاع الرد للتطبيق
       return new Response(JSON.stringify({ reply }), {
-        headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" },
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
 
     } catch (error) {
-      return new Response(JSON.stringify({ error: "حدث خطأ في الخادم: " + error.message }), {
+      return new Response(JSON.stringify({ error: error.message }), {
         status: 500,
-        headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" },
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
   },
