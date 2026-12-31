@@ -10,9 +10,9 @@
   "theme_color": "#0f766e",
   "icons": [
     {
-      "src": "https://githubusercontent.com",
+      "src": "./images.jpeg",
       "sizes": "512x512",
-      "type": "image/png",
+      "type": "image/jpeg",
       "purpose": "any"
     }
   ]
