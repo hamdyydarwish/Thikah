@@ -9,12 +9,14 @@
   <style>
     body { font-family: system-ui, -apple-system, sans-serif; background: #f0fdfa; color: #134e4a; margin: 0; padding: 16px; }
     .container { max-width: 500px; margin: auto; background: #ffffff; padding: 20px; border-radius: 16px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
-    h1 { text-align: center; color: #0f766e; margin-top: 0; font-size: 24px; }
+    h1 { text-align: center; color: #0f766e; margin-top: 0; margin-bottom: 10px; font-size: 24px; }
     label { display: block; margin-top: 12px; font-weight: bold; font-size: 14px; }
     input, select, textarea, button { width: 100%; padding: 12px; margin-top: 6px; border-radius: 10px; border: 1px solid #cbd5e1; box-sizing: border-box; font-size: 15px; }
     button { background: #0f766e; color: white; border: none; font-weight: bold; cursor: pointer; margin-top: 16px; }
     button:hover { background: #115e59; }
-    #installBtn { background: #d97706; display: none; margin-bottom: 12px; }
+    .top-actions { display: flex; gap: 8px; margin-bottom: 12px; }
+    #installBtn { background: #d97706; display: none; margin-top: 0; font-size: 13px; padding: 10px; }
+    #shareBtn { background: #0284c7; margin-top: 0; font-size: 13px; padding: 10px; }
     #result { margin-top: 20px; padding: 15px; background: #f8fafc; border-right: 4px solid #0f766e; border-radius: 8px; white-space: pre-line; line-height: 1.6; display: none; }
     .row { display: flex; gap: 10px; }
     .row > div { flex: 1; }
@@ -24,15 +26,25 @@
     #cameraStream { width: 100%; max-height: 320px; border-radius: 8px; object-fit: cover; }
     #previewContainer { display: none; text-align: center; margin-top: 10px; }
     #imagePreview { max-width: 100%; max-height: 220px; border-radius: 8px; border: 2px solid #0f766e; }
+    .history-box { margin-top: 24px; border-top: 1px solid #e2e8f0; padding-top: 14px; }
+    .history-title { font-size: 14px; font-weight: bold; color: #0f766e; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+    .history-item { background: #f1f5f9; padding: 10px; border-radius: 8px; margin-bottom: 8px; font-size: 13px; cursor: pointer; border-right: 3px solid #94a3b8; }
+    .history-item:hover { background: #e2e8f0; }
+    .offline-badge { background: #fef3c7; color: #92400e; text-align: center; padding: 6px; border-radius: 8px; font-size: 12px; font-weight: bold; margin-bottom: 10px; display: none; }
   </style>
 </head>
 <body>
   <div class="container">
     <h1>🛡️ تطبيق الثقة</h1>
-    <button id="installBtn">📲 تثبيت التطبيق على شاشة الهاتف</button>
+    <div id="offlineBanner" class="offline-badge">⚠️ أنت غير متصل بالإنترنت حالياً — يمكنك مراجعة فحوصاتك السابقة بالأسفل</div>
 
-    <label>رمز التفعيل الخاص بك:</label>
-    <input type="password" id="accessCode" placeholder="أدخل رمز التفعيل...">
+    <div class="top-actions">
+      <button id="installBtn">📲 تثبيت التطبيق</button>
+      <button id="shareBtn" onclick="shareApp()">📤 مشاركة التطبيق</button>
+    </div>
+
+    <label>رمز التفعيل (إن وجد):</label>
+    <input type="password" id="accessCode" placeholder="أدخل الرمز أو اتركه فارغاً للتجربة العامة...">
 
     <div class="row">
       <div>
@@ -87,6 +99,15 @@
     <button onclick="analyzeTransaction()" id="submitBtn">🔍 افحص المعاملة الآن</button>
 
     <div id="result"></div>
+
+    <!-- سجل الفحوصات المحفوظة للعمل بدون إنترنت -->
+    <div class="history-box" id="historySection" style="display:none;">
+      <div class="history-title">
+        <span>📂 آخر الفحوصات (متاحة بدون إنترنت)</span>
+        <span onclick="clearHistory()" style="color:#dc2626; cursor:pointer; font-size:12px;">مسح السجل</span>
+      </div>
+      <div id="historyList"></div>
+    </div>
   </div>
 
   <script>
@@ -98,6 +119,29 @@
     const WORKER_URL = "https://" + WORKER_HOST;
 
     document.getElementById("accessCode").value = localStorage.getItem("thiqah_code") || "";
+
+    // مراقبة حالة الإنترنت وإظهار تنبيه عند الانقطاع
+    function updateOnlineStatus() {
+      document.getElementById('offlineBanner').style.display = navigator.onLine ? 'none' : 'block';
+    }
+    window.addEventListener('online', updateOnlineStatus);
+    window.addEventListener('offline', updateOnlineStatus);
+    updateOnlineStatus();
+
+    // دالة مشاركة التطبيق لتعميمه
+    async function shareApp() {
+      const shareData = {
+        title: 'تطبيق الثقة - حماية المعاملات',
+        text: 'افحص أسعار السلع، الفواتير، وشروط العقود بالذكاء الاصطناعي قبل الشراء لتجنب الغش والاحتيال عبر تطبيق الثقة:',
+        url: window.location.href
+      };
+      if (navigator.share) {
+        try { await navigator.share(shareData); } catch (e) {}
+      } else {
+        navigator.clipboard.writeText(window.location.href);
+        alert("تم نسخ رابط التطبيق! يمكنك لصقه ومشاركته الآن.");
+      }
+    }
 
     function updateCurrency() {
       const select = document.getElementById("countrySelect");
@@ -121,6 +165,7 @@
       }
     });
 
+    // إدارة الكاميرا الحية وضغط الصور
     let currentStream = null;
     let compressedBase64 = null;
 
@@ -158,69 +203,3 @@
 
     closeCamBtn.addEventListener('click', stopCamera);
 
-    function processAndCompress(sourceElement, isVideo) {
-      const canvas = document.createElement('canvas');
-      const MAX_WIDTH = 1024;
-      let width = isVideo ? sourceElement.videoWidth : sourceElement.width;
-      let height = isVideo ? sourceElement.videoHeight : sourceElement.height;
-
-      if (width > MAX_WIDTH) {
-        height *= MAX_WIDTH / width;
-        width = MAX_WIDTH;
-      }
-
-      canvas.width = width;
-      canvas.height = height;
-      const ctx = canvas.getContext('2d');
-      ctx.drawImage(sourceElement, 0, 0, width, height);
-
-      const dataUrl = canvas.toDataURL('image/jpeg', 0.7);
-      compressedBase64 = dataUrl.split(",")[1];
-      imagePreview.src = dataUrl;
-      previewContainer.style.display = 'block';
-    }
-
-    captureBtn.addEventListener('click', () => {
-      processAndCompress(videoElement, true);
-      stopCamera();
-    });
-
-    imageInput.addEventListener('change', (event) => {
-      const file = event.target.files[0];
-      if (!file) return;
-      stopCamera();
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        const img = new Image();
-        img.onload = () => processAndCompress(img, false);
-        img.src = e.target.result;
-      };
-      reader.readAsDataURL(file);
-    });
-
-    removeImageBtn.addEventListener('click', () => {
-      compressedBase64 = null;
-      imageInput.value = "";
-      previewContainer.style.display = 'none';
-    });
-
-    async function analyzeTransaction() {
-      const accessCode = document.getElementById("accessCode").value.trim();
-      const country = document.getElementById("countrySelect").value;
-      const currency = document.getElementById("currencyInput").value;
-      const prompt = document.getElementById("promptInput").value.trim();
-      const resultDiv = document.getElementById("result");
-      const btn = document.getElementById("submitBtn");
-
-      if (!accessCode) return alert("يرجى إدخال رمز التفعيل أولاً.");
-      if (!prompt && !compressedBase64) return alert("يرجى كتابة تفاصيل أو التقاط/اختيار صورة للفحص.");
-
-      localStorage.setItem("thiqah_code", accessCode);
-      btn.disabled = true;
-      btn.innerText = "⏳ جاري الفحص والتحقق...";
-      resultDiv.style.display = "none";
-
-      try {
-        const res = await fetch(WORKER_URL, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
