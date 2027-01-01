@@ -207,3 +207,42 @@
     renderHistory();
 
     async function analyzeTransaction() {
+      const accessCode = document.getElementById("accessCode").value.trim();
+      const country = document.getElementById("countrySelect").value;
+      const currency = document.getElementById("currencyInput").value;
+      const prompt = document.getElementById("promptInput").value.trim();
+      const resultDiv = document.getElementById("result");
+      const btn = document.getElementById("submitBtn");
+
+      if (!prompt && !compressedBase64) return alert("يرجى كتابة تفاصيل أو اختيار صورة للفحص.");
+      try { if (accessCode) localStorage.setItem("thiqah_code", accessCode); } catch (e) {}
+
+      btn.disabled = true;
+      btn.innerText = "⏳ جاري الفحص...";
+      resultDiv.style.display = "none";
+
+      try {
+        const res = await fetch(WORKER_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ prompt, image: compressedBase64, accessCode, country, currency })
+        });
+        const data = await res.json();
+        resultDiv.style.display = "block";
+        if (data.error) {
+          resultDiv.innerText = "❌ " + data.error;
+        } else {
+          resultDiv.innerText = data.reply;
+          saveHistory(prompt, data.reply);
+        }
+      } catch (err) {
+        resultDiv.style.display = "block";
+        resultDiv.innerText = "❌ تعذر الاتصال بالخادم، تأكد من الإنترنت.";
+      } finally {
+        btn.disabled = false;
+        btn.innerText = "🔍 افحص المعاملة الآن";
+      }
+    }
+  </script>
+</body>
+</html>
