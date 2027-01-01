@@ -11,15 +11,15 @@
   <style>
     body { font-family: system-ui, -apple-system, sans-serif; background: #f0fdfa; color: #134e4a; margin: 0; padding: 16px; }
     .container { max-width: 500px; margin: auto; background: #ffffff; padding: 20px; border-radius: 16px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
-    h1 { text-align: center; color: #0f766e; margin-top: 0; margin-bottom: 12px; font-size: 24px; }
+    h1 { text-align: center; color: #0f766e; margin: 0 0 12px; font-size: 24px; }
     label { display: block; margin-top: 12px; font-weight: bold; font-size: 14px; }
     input, select, textarea, button { width: 100%; padding: 12px; margin-top: 6px; border-radius: 10px; border: 1px solid #cbd5e1; box-sizing: border-box; font-size: 15px; }
     button { background: #0f766e; color: white; border: none; font-weight: bold; cursor: pointer; margin-top: 16px; }
     .share-grid { display: flex; gap: 6px; margin-bottom: 14px; }
-    .share-btn { margin-top: 0; padding: 9px 6px; font-size: 12px; border-radius: 8px; flex: 1; text-align: center; text-decoration: none; color: white; font-weight: bold; display: inline-block; }
+    .share-btn { margin-top: 0; padding: 10px 6px; font-size: 12px; border-radius: 8px; flex: 1; text-align: center; text-decoration: none; color: white; font-weight: bold; display: inline-block; border: none; }
     .btn-wa { background: #16a34a; }
     .btn-fb { background: #1877f2; }
-    .btn-all { background: #475569; border: none; }
+    .btn-all { background: #475569; }
     #result { margin-top: 20px; padding: 15px; background: #f8fafc; border-right: 4px solid #0f766e; border-radius: 8px; white-space: pre-line; line-height: 1.6; display: none; }
     .row { display: flex; gap: 10px; }
     .row > div { flex: 1; }
@@ -36,8 +36,8 @@
 
     <div class="share-grid">
       <a id="waLink" href="#" target="_blank" class="share-btn btn-wa">💬 واتساب</a>
-      <a id="fbLink" href="#" target="_blank" class="share-btn btn-fb">📘 فيسبوك / ماسنجر</a>
-      <button type="button" class="share-btn btn-all" onclick="copyAppLink()">🔗 نسخ الرابط</button>
+      <a id="fbLink" href="#" target="_blank" class="share-btn btn-fb">📘 فيسبوك</a>
+      <button type="button" class="share-btn btn-all" onclick="shareAny()">📤 مشاركة / نسخ</button>
     </div>
 
     <label>رمز التفعيل (إن وجد):</label>
@@ -87,7 +87,6 @@
     </div>
 
     <button type="button" onclick="analyzeTransaction()" id="submitBtn">🔍 افحص المعاملة الآن</button>
-
     <div id="result"></div>
 
     <div class="history-box" id="historySection" style="display:none;">
@@ -97,8 +96,11 @@
   </div>
 
   <script>
-    const WORKER_HOST = "muddy-boat-132d.hamdyydarwish.workers.dev";
-    const WORKER_URL = "https://" + WORKER_HOST;
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.getRegistrations().then(regs => regs.forEach(r => r.unregister()));
+    }
+
+    const WORKER_URL = "https://workers.dev";
     let compressedBase64 = null;
 
     const pageUrl = window.location.href;
@@ -106,10 +108,13 @@
     document.getElementById("waLink").href = "https://whatsapp.com" + encodeURIComponent(shareMsg);
     document.getElementById("fbLink").href = "https://facebook.com" + encodeURIComponent(pageUrl);
 
-    function copyAppLink() {
+    async function shareAny() {
+      if (navigator.share) {
+        try { await navigator.share({ title: "تطبيق الثقة", text: shareMsg, url: pageUrl }); return; } catch (e) {}
+      }
       if (navigator.clipboard) {
-        navigator.clipboard.writeText(shareMsg);
-        alert("✅ تم نسخ الرابط ورسالة التعريف! الصقها في ماسنجر أو أي تطبيق.");
+        await navigator.clipboard.writeText(shareMsg);
+        alert("✅ تم نسخ الرابط ورسالة التعريف! الصقها الآن في ماسنجر أو أي تطبيق.");
       } else {
         prompt("انسخ الرابط لمشاركته:", pageUrl);
       }
@@ -118,8 +123,8 @@
     try { document.getElementById("accessCode").value = localStorage.getItem("thiqah_code") || ""; } catch (e) {}
 
     function updateCurrency() {
-      const select = document.getElementById("countrySelect");
-      document.getElementById("currencyInput").value = select.options[select.selectedIndex].getAttribute("data-curr");
+      const s = document.getElementById("countrySelect");
+      document.getElementById("currencyInput").value = s.options[s.selectedIndex].getAttribute("data-curr");
     }
 
     function processFile(input) {
@@ -133,8 +138,7 @@
           const MAX_WIDTH = 1024;
           let w = img.width, h = img.height;
           if (w > MAX_WIDTH) { h *= MAX_WIDTH / w; w = MAX_WIDTH; }
-          canvas.width = w;
-          canvas.height = h;
+          canvas.width = w; canvas.height = h;
           canvas.getContext('2d').drawImage(img, 0, 0, w, h);
           const dataUrl = canvas.toDataURL('image/jpeg', 0.7);
           compressedBase64 = dataUrl.split(",")[1];
@@ -190,9 +194,3 @@
       const prompt = document.getElementById("promptInput").value.trim();
       const resultDiv = document.getElementById("result");
       const btn = document.getElementById("submitBtn");
-
-      if (!prompt && !compressedBase64) return alert("يرجى كتابة تفاصيل أو اختيار صورة للفحص.");
-      try { if (accessCode) localStorage.setItem("thiqah_code", accessCode); } catch (e) {}
-
-      btn.disabled = true;
-      btn.innerText = "⏳ جاري الفحص...";
