@@ -213,3 +213,73 @@
     }
 
     function renderHistory() {
+      const history = JSON.parse(localStorage.getItem("thiqah_history") || "[]");
+      const section = document.getElementById("historySection");
+      const list = document.getElementById("historyList");
+      if (history.length === 0) {
+        section.style.display = "none";
+        return;
+      }
+      section.style.display = "block";
+      list.innerHTML = history.map((item, idx) => `
+        <div class="history-item" onclick="showHistoryItem(${idx})">
+          <strong>${item.title.substring(0, 45)}...</strong> <span style="color:#64748b; font-size:11px;">(${item.date})</span>
+        </div>
+      `).join("");
+    }
+
+    function showHistoryItem(index) {
+      const history = JSON.parse(localStorage.getItem("thiqah_history") || "[]");
+      const resultDiv = document.getElementById("result");
+      resultDiv.style.display = "block";
+      resultDiv.innerText = "📂 (نسخة محفوظة بدون إنترنت):\n\n" + history[index].reply;
+      resultDiv.scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function clearHistory() {
+      localStorage.removeItem("thiqah_history");
+      renderHistory();
+    }
+
+    renderHistory();
+
+    async function analyzeTransaction() {
+      const accessCode = document.getElementById("accessCode").value.trim();
+      const country = document.getElementById("countrySelect").value;
+      const currency = document.getElementById("currencyInput").value;
+      const prompt = document.getElementById("promptInput").value.trim();
+      const resultDiv = document.getElementById("result");
+      const btn = document.getElementById("submitBtn");
+
+      if (!prompt && !compressedBase64) return alert("يرجى كتابة تفاصيل أو التقاط/اختيار صورة للفحص.");
+
+      if (accessCode) localStorage.setItem("thiqah_code", accessCode);
+      btn.disabled = true;
+      btn.innerText = "⏳ جاري الفحص والتحقق...";
+      resultDiv.style.display = "none";
+
+      try {
+        const res = await fetch(WORKER_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ prompt, image: compressedBase64, accessCode, country, currency })
+        });
+        const data = await res.json();
+        resultDiv.style.display = "block";
+        if (data.error) {
+          resultDiv.innerText = "❌ " + data.error;
+        } else {
+          resultDiv.innerText = data.reply;
+          saveToHistory(prompt, data.reply);
+        }
+      } catch (err) {
+        resultDiv.style.display = "block";
+        resultDiv.innerText = "❌ تعذر الاتصال بالخادم، تأكد من الإنترنت أو راجع فحوصاتك المحفوظة بالأسفل.";
+      } finally {
+        btn.disabled = false;
+        btn.innerText = "🔍 افحص المعاملة الآن";
+      }
+    }
+  </script>
+</body>
+</html>
