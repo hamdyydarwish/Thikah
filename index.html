@@ -16,16 +16,16 @@
     .btn-share { background: #0284c7; margin-top: 0; font-size: 13px; }
     .btn-cam { background: #e6fffa; color: #0f766e; border: 1px solid #0f766e; margin-top: 6px; }
     #camBox { display: none; background: #000; padding: 8px; border-radius: 10px; margin-top: 10px; text-align: center; }
-    video { width: 100%; max-height: 280px; border-radius: 6px; }
+    video { width: 100%; max-height: 280px; border-radius: 6px; background: #111; }
     #prevBox { display: none; text-align: center; margin-top: 10px; }
-    #prevImg { max-width: 100%; max-height: 200px; border-radius: 8px; border: 2px solid #0f766e; }
-    #res { margin-top: 16px; padding: 14px; background: #f8fafc; border-right: 4px solid #0f766e; border-radius: 8px; white-space: pre-line; display: none; }
+    #prevImg { max-width: 100%; max-height: 220px; border-radius: 8px; border: 2px solid #0f766e; }
+    #res { margin-top: 16px; padding: 14px; background: #f8fafc; border-right: 4px solid #0f766e; border-radius: 8px; white-space: pre-line; line-height: 1.6; display: none; }
   </style>
 </head>
 <body>
   <div class="box">
     <h1>🛡️ تطبيق الثقة</h1>
-    <button type="button" class="btn-share" onclick="copyLink()">📤 نسخ رابط التطبيق لمشاركته (واتساب / فيسبوك / ماسنجر)</button>
+    <button type="button" class="btn-share" onclick="copyLink()">📤 مشاركة / نسخ رابط التطبيق</button>
 
     <label>رمز التفعيل:</label>
     <input type="password" id="code" placeholder="أدخل الرمز...">
@@ -37,10 +37,14 @@
           <option value="ليبيا" data-c="الدينار الليبي (LYD)">🇱🇾 ليبيا</option>
           <option value="مصر" data-c="الجنيه المصري (EGP)">🇪🇬 مصر</option>
           <option value="تونس" data-c="الدينار التونسي (TND)">🇹🇳 تونس</option>
+          <option value="الجزائر" data-c="الدينار الجزائري (DZD)">🇩🇿 الجزائر</option>
+          <option value="المغرب" data-c="الدرهم المغربي (MAD)">🇲🇦 المغرب</option>
           <option value="السعودية" data-c="الريال السعودي (SAR)">🇸🇦 السعودية</option>
           <option value="الإمارات" data-c="الدرهم الإماراتي (AED)">🇦🇪 الإمارات</option>
           <option value="الكويت" data-c="الدينار الكويتي (KWD)">🇰🇼 الكويت</option>
+          <option value="قطر" data-c="الريال القطري (QAR)">🇶🇦 قطر</option>
           <option value="الأردن" data-c="الدينار الأردني (JOD)">🇯🇴 الأردن</option>
+          <option value="العراق" data-c="الدينار العراقي (IQD)">🇮🇶 العراق</option>
         </select>
       </div>
       <div>
@@ -59,7 +63,7 @@
     <input type="file" id="fileIn" accept="image/*" onchange="readFile(this)" style="display:none;">
 
     <div id="camBox">
-      <video id="vid" autoplay playsinline></video>
+      <video id="vid" autoplay playsinline muted></video>
       <div class="row" style="margin-top:6px;">
         <button type="button" onclick="snap()" style="background:#16a34a; margin:0;">📸 التقاط</button>
         <button type="button" onclick="stopCam()" style="background:#dc2626; margin:0;">❌ إغلاق</button>
@@ -67,7 +71,7 @@
     </div>
 
     <div id="prevBox">
-      <img id="prevImg" src="">
+      <img id="prevImg" src="" alt="معاينة الصورة">
       <button type="button" onclick="delImg()" style="background:#dc2626; padding:6px; font-size:12px; margin-top:6px;">🗑️ حذف الصورة</button>
     </div>
 
@@ -76,7 +80,8 @@
   </div>
 
   <script>
-    const URL_API = "https://workers.dev";
+    const URL_API = ["https://", "muddy-boat-132d.", "hamdyydarwish.", "workers.dev"].join("");
+    const APP_LINK = ["https://", "thikah.", "hamdyydarwish.", "workers.dev"].join("");
     let stream = null, img64 = null;
 
     try { document.getElementById("code").value = localStorage.getItem("thiqah_code") || ""; } catch(e){}
@@ -86,19 +91,24 @@
       document.getElementById("curr").value = s.options[s.selectedIndex].getAttribute("data-c");
     }
 
-    function copyLink() {
-      const msg = "🛡️ تطبيق الثقة لفحص السلع والعقود بالذكاء الاصطناعي قبل الشراء:\nhttps://workers.dev";
+    async function copyLink() {
+      const msg = "🛡️ تطبيق الثقة لفحص السلع والعقود بالذكاء الاصطناعي قبل الشراء:\n" + APP_LINK;
+      if (navigator.share) {
+        try { await navigator.share({ title: "تطبيق الثقة", text: msg, url: APP_LINK }); return; } catch(e){}
+      }
       if (navigator.clipboard) {
         navigator.clipboard.writeText(msg).then(() => alert("✅ تم نسخ الرابط! الصقه الآن في واتساب أو ماسنجر أو فيسبوك."));
       } else {
-        prompt("انسخ الرابط:", msg);
+        prompt("انسخ الرابط لمشاركته:", msg);
       }
     }
 
     async function startCam() {
       try {
-        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
-        document.getElementById("vid").srcObject = stream;
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false });
+        const v = document.getElementById("vid");
+        v.srcObject = stream;
+        await v.play();
         document.getElementById("camBox").style.display = "block";
         document.getElementById("prevBox").style.display = "none";
       } catch (e) {
@@ -113,12 +123,15 @@
 
     function snap() {
       const v = document.getElementById("vid");
+      if (!v.videoWidth || !v.videoHeight) {
+        return alert("انتظر ثانية حتى تظهر صورة الكاميرا بوضوح ثم اضغط التقاط.");
+      }
       const c = document.createElement("canvas");
       let w = v.videoWidth, h = v.videoHeight;
       if (w > 800) { h = Math.round(h * 800 / w); w = 800; }
       c.width = w; c.height = h;
       c.getContext("2d").drawImage(v, 0, 0, w, h);
-      const out = c.toDataURL("image/jpeg", 0.65);
+      const out = c.toDataURL("image/jpeg", 0.7);
       img64 = out.split(",")[1];
       document.getElementById("prevImg").src = out;
       document.getElementById("prevBox").style.display = "block";
@@ -137,7 +150,7 @@
           if (w > 800) { h = Math.round(h * 800 / w); w = 800; }
           c.width = w; c.height = h;
           c.getContext("2d").drawImage(im, 0, 0, w, h);
-          const out = c.toDataURL("image/jpeg", 0.65);
+          const out = c.toDataURL("image/jpeg", 0.7);
           img64 = out.split(",")[1];
           document.getElementById("prevImg").src = out;
           document.getElementById("prevBox").style.display = "block";
