@@ -1,13 +1,11 @@
-DOCTYPE html>
+<!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>تطبيق الثقة - حماية المعاملات</title>
-  <!-- وسوم المعاينة الاحترافية عند المشاركة على فيسبوك وماسنجر وواتساب -->
   <meta property="og:title" content="🛡️ تطبيق الثقة - حماية المعاملات بالذكاء الاصطناعي">
-  <meta property="og:description" content="افحص أسعار السلع، الفواتير، وشروط العقود قبل الشراء لتجنب الغش والاحتيال في السوق العربي.">
-  <meta property="og:type" content="website">
+  <meta property="og:description" content="افحص أسعار السلع، الفواتير، وشروط العقود قبل الشراء لتجنب الغش والاحتيال.">
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#0f766e">
   <style>
@@ -18,10 +16,10 @@ DOCTYPE html>
     input, select, textarea, button { width: 100%; padding: 12px; margin-top: 6px; border-radius: 10px; border: 1px solid #cbd5e1; box-sizing: border-box; font-size: 15px; }
     button { background: #0f766e; color: white; border: none; font-weight: bold; cursor: pointer; margin-top: 16px; }
     .share-grid { display: flex; gap: 6px; margin-bottom: 14px; }
-    .share-btn { margin-top: 0; padding: 9px 6px; font-size: 12px; border-radius: 8px; flex: 1; text-align: center; }
+    .share-btn { margin-top: 0; padding: 9px 6px; font-size: 12px; border-radius: 8px; flex: 1; text-align: center; text-decoration: none; color: white; font-weight: bold; display: inline-block; }
     .btn-wa { background: #16a34a; }
     .btn-fb { background: #1877f2; }
-    .btn-all { background: #475569; }
+    .btn-all { background: #475569; border: none; }
     #result { margin-top: 20px; padding: 15px; background: #f8fafc; border-right: 4px solid #0f766e; border-radius: 8px; white-space: pre-line; line-height: 1.6; display: none; }
     .row { display: flex; gap: 10px; }
     .row > div { flex: 1; }
@@ -37,9 +35,9 @@ DOCTYPE html>
     <h1>🛡️ تطبيق الثقة</h1>
 
     <div class="share-grid">
-      <button type="button" class="share-btn btn-wa" onclick="shareWhatsApp()">💬 واتساب</button>
-      <button type="button" class="share-btn btn-fb" onclick="shareFacebook()">📘 فيسبوك / ماسنجر</button>
-      <button type="button" class="share-btn btn-all" onclick="shareGeneral()">🔗 نسخ / مشاركة</button>
+      <a id="waLink" href="#" target="_blank" class="share-btn btn-wa">💬 واتساب</a>
+      <a id="fbLink" href="#" target="_blank" class="share-btn btn-fb">📘 فيسبوك / ماسنجر</a>
+      <button type="button" class="share-btn btn-all" onclick="copyAppLink()">🔗 نسخ الرابط</button>
     </div>
 
     <label>رمز التفعيل (إن وجد):</label>
@@ -74,11 +72,11 @@ DOCTYPE html>
     <label>صورة الفاتورة / العقد / المنتج:</label>
     <div class="row">
       <div>
-        <button type="button" class="media-btn" onclick="document.getElementById('cameraInput').click()">📷 الكاميرا الحية</button>
+        <label for="cameraInput" class="media-btn">📷 الكاميرا الحية</label>
         <input type="file" id="cameraInput" accept="image/*" capture="environment" onchange="processFile(this)" style="display:none;">
       </div>
       <div>
-        <button type="button" class="media-btn" onclick="document.getElementById('galleryInput').click()">🖼️ اختيار صورة</button>
+        <label for="galleryInput" class="media-btn">🖼️ اختيار صورة</label>
         <input type="file" id="galleryInput" accept="image/*" onchange="processFile(this)" style="display:none;">
       </div>
     </div>
@@ -103,66 +101,41 @@ DOCTYPE html>
     const WORKER_URL = "https://" + WORKER_HOST;
     let compressedBase64 = null;
 
-    try {
-      document.getElementById("accessCode").value = localStorage.getItem("thiqah_code") || "";
-    } catch (e) {}
+    const pageUrl = window.location.href;
+    const shareMsg = "🛡️ تطبيق الثقة: افحص أسعار السلع، الفواتير، وشروط العقود بالذكاء الاصطناعي قبل الشراء لتجنب الغش:\n" + pageUrl;
+    document.getElementById("waLink").href = "https://whatsapp.com" + encodeURIComponent(shareMsg);
+    document.getElementById("fbLink").href = "https://facebook.com" + encodeURIComponent(pageUrl);
+
+    function copyAppLink() {
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(shareMsg);
+        alert("✅ تم نسخ الرابط ورسالة التعريف! الصقها في ماسنجر أو أي تطبيق.");
+      } else {
+        prompt("انسخ الرابط لمشاركته:", pageUrl);
+      }
+    }
+
+    try { document.getElementById("accessCode").value = localStorage.getItem("thiqah_code") || ""; } catch (e) {}
 
     function updateCurrency() {
       const select = document.getElementById("countrySelect");
       document.getElementById("currencyInput").value = select.options[select.selectedIndex].getAttribute("data-curr");
     }
 
-    const APP_SHARE_TEXT = "🛡️ تطبيق الثقة: افحص أسعار السلع، الفواتير، وشروط العقود بالذكاء الاصطناعي قبل الشراء لتجنب الغش والاحتيال:\n" + window.location.href;
-
-    function shareWhatsApp() {
-      window.open("https://whatsapp.com" + encodeURIComponent(APP_SHARE_TEXT), "_blank");
-    }
-
-    function shareFacebook() {
-      const url = encodeURIComponent(window.location.href);
-      const quote = encodeURIComponent("🛡️ تطبيق الثقة: افحص أسعار السلع، الفواتير، وشروط العقود بالذكاء الاصطناعي قبل الشراء لتجنب الغش.");
-      window.open("https://facebook.com" + url + "&quote=" + quote, "_blank");
-    }
-
-    async function shareGeneral() {
-      if (navigator.share) {
-        try {
-          await navigator.share({
-            title: "تطبيق الثقة - حماية المعاملات",
-            text: APP_SHARE_TEXT,
-            url: window.location.href
-          });
-          return;
-        } catch (e) {}
-      }
-      try {
-        await navigator.clipboard.writeText(APP_SHARE_TEXT);
-        alert("✅ تم نسخ رابط التطبيق ورسالة التعريف! يمكنك الآن لصقها في ماسنجر أو فيسبوك أو أي تطبيق.");
-      } catch (e) {
-        prompt("انسخ الرابط لمشاركته:", window.location.href);
-      }
-    }
-
     function processFile(input) {
       const file = input.files && input.files[0];
       if (!file) return;
-
       const reader = new FileReader();
       reader.onload = function(e) {
         const img = new Image();
         img.onload = function() {
           const canvas = document.createElement('canvas');
           const MAX_WIDTH = 1024;
-          let w = img.width;
-          let h = img.height;
-          if (w > MAX_WIDTH) {
-            h *= MAX_WIDTH / w;
-            w = MAX_WIDTH;
-          }
+          let w = img.width, h = img.height;
+          if (w > MAX_WIDTH) { h *= MAX_WIDTH / w; w = MAX_WIDTH; }
           canvas.width = w;
           canvas.height = h;
           canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-
           const dataUrl = canvas.toDataURL('image/jpeg', 0.7);
           compressedBase64 = dataUrl.split(",")[1];
           document.getElementById('imagePreview').src = dataUrl;
@@ -204,3 +177,22 @@ DOCTYPE html>
     function showHist(i) {
       const list = JSON.parse(localStorage.getItem("thiqah_history") || "[]");
       const resDiv = document.getElementById("result");
+      resDiv.style.display = "block";
+      resDiv.innerText = list[i].reply;
+    }
+
+    renderHistory();
+
+    async function analyzeTransaction() {
+      const accessCode = document.getElementById("accessCode").value.trim();
+      const country = document.getElementById("countrySelect").value;
+      const currency = document.getElementById("currencyInput").value;
+      const prompt = document.getElementById("promptInput").value.trim();
+      const resultDiv = document.getElementById("result");
+      const btn = document.getElementById("submitBtn");
+
+      if (!prompt && !compressedBase64) return alert("يرجى كتابة تفاصيل أو اختيار صورة للفحص.");
+      try { if (accessCode) localStorage.setItem("thiqah_code", accessCode); } catch (e) {}
+
+      btn.disabled = true;
+      btn.innerText = "⏳ جاري الفحص...";
