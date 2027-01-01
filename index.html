@@ -2,21 +2,22 @@
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>مساعد الثقة - حماية المستهلك الذكية</title>
     <style>
-        body { font-family: system-ui, -apple-system, sans-serif; background: #f4f6f9; margin: 0; display: flex; flex-direction: column; height: 100vh; color: #1e293b; }
-        header { background: #0f172a; color: white; padding: 15px; text-align: center; font-size: 1.2rem; font-weight: bold; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        * { box-sizing: border-box; }
+        body { font-family: system-ui, -apple-system, sans-serif; background: #f4f6f9; margin: 0; display: flex; flex-direction: column; height: 100dvh; color: #1e293b; overflow: hidden; }
+        header { background: #0f172a; color: white; padding: 14px; text-align: center; font-size: 1.15rem; font-weight: bold; flex-shrink: 0; }
         #chatBox { flex: 1; overflow-y: auto; padding: 15px; display: flex; flex-direction: column; gap: 12px; }
-        .msg { max-width: 85%; padding: 12px 16px; border-radius: 14px; line-height: 1.6; font-size: 0.95rem; white-space: pre-wrap; }
+        .msg { max-width: 85%; padding: 12px 16px; border-radius: 14px; line-height: 1.6; font-size: 0.95rem; white-space: pre-wrap; word-wrap: break-word; }
         .user { background: #0284c7; color: white; align-self: flex-start; border-bottom-right-radius: 4px; }
         .bot { background: white; border: 1px solid #e2e8f0; align-self: flex-end; border-bottom-left-radius: 4px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
         .preview-img { max-width: 200px; border-radius: 8px; margin-top: 8px; display: block; }
-        #previewBar { background: #e0f2fe; padding: 8px 15px; display: none; align-items: center; justify-content: space-between; font-size: 0.9rem; }
-        .controls { background: white; padding: 10px; border-top: 1px solid #cbd5e1; display: flex; gap: 8px; align-items: center; }
-        input[type="text"] { flex: 1; padding: 12px; border: 1px solid #cbd5e1; border-radius: 25px; outline: none; font-size: 1rem; }
-        button { background: #0284c7; color: white; border: none; padding: 10px 15px; border-radius: 25px; cursor: pointer; font-size: 1rem; font-weight: bold; }
-        .icon-btn { background: #f1f5f9; color: #334155; padding: 10px 12px; font-size: 1.2rem; }
+        #previewBar { background: #e0f2fe; padding: 8px 15px; display: none; align-items: center; justify-content: space-between; font-size: 0.9rem; flex-shrink: 0; }
+        .controls { background: white; padding: 8px 10px; border-top: 1px solid #cbd5e1; display: flex; gap: 6px; align-items: center; flex-shrink: 0; width: 100%; }
+        input[type="text"] { flex: 1; min-width: 0; padding: 10px 14px; border: 1px solid #cbd5e1; border-radius: 25px; outline: none; font-size: 0.95rem; }
+        button { background: #0284c7; color: white; border: none; padding: 10px 14px; border-radius: 25px; cursor: pointer; font-size: 0.95rem; font-weight: bold; flex-shrink: 0; }
+        .icon-btn { background: #f1f5f9; color: #334155; padding: 10px; font-size: 1.2rem; }
         button:disabled { background: #94a3b8; cursor: not-allowed; }
     </style>
 </head>
@@ -42,19 +43,18 @@
     <input type="file" id="galleryInput" accept="image/*" style="display: none;">
     <button type="button" class="icon-btn" onclick="document.getElementById('galleryInput').click()" title="اختيار من المعرض">🖼️</button>
 
-    <input type="text" id="promptInput" placeholder="اكتب سؤالك أو أرسل الصورة مباشرة...">
+    <input type="text" id="promptInput" placeholder="اكتب سؤالك أو أرسل الصورة...">
     <button type="button" id="sendBtn" onclick="sendMessage()">إرسال</button>
 </div>
 
 <script>
-    // ⚠️ ضع رابط الـ Worker الخاص بك هنا بين علامتي التنصيص
-    const WORKER_URL ="https://thikah.hamdyydarwish.workers.dev";
+    const sub = "thikah.hamdyydarwish";
+    const WORKER_URL = "https://" + sub + ".workers.dev";
 
     let currentBase64 = null;
     let currentMimeType = "image/jpeg";
     let currentDataUrl = null;
 
-    // معالجة وضغط الصورة لتسريع الإرسال من الهاتف
     function handleImageSelect(event) {
         const file = event.target.files[0];
         if (!file) return;
@@ -78,7 +78,6 @@
                 const ctx = canvas.getContext('2d');
                 ctx.drawImage(img, 0, 0, width, height);
 
-                // ضغط الصورة بصيغة JPEG بجودة 80%
                 currentDataUrl = canvas.toDataURL('image/jpeg', 0.8);
                 currentBase64 = currentDataUrl.split(',')[1];
                 currentMimeType = 'image/jpeg';
