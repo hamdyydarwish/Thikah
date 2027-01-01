@@ -1,20 +1,27 @@
-<!DOCTYPE html>
+DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>تطبيق الثقة - حماية المعاملات</title>
+  <!-- وسوم المعاينة الاحترافية عند المشاركة على فيسبوك وماسنجر وواتساب -->
+  <meta property="og:title" content="🛡️ تطبيق الثقة - حماية المعاملات بالذكاء الاصطناعي">
+  <meta property="og:description" content="افحص أسعار السلع، الفواتير، وشروط العقود قبل الشراء لتجنب الغش والاحتيال في السوق العربي.">
+  <meta property="og:type" content="website">
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#0f766e">
   <style>
     body { font-family: system-ui, -apple-system, sans-serif; background: #f0fdfa; color: #134e4a; margin: 0; padding: 16px; }
     .container { max-width: 500px; margin: auto; background: #ffffff; padding: 20px; border-radius: 16px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
-    h1 { text-align: center; color: #0f766e; margin-top: 0; margin-bottom: 10px; font-size: 24px; }
+    h1 { text-align: center; color: #0f766e; margin-top: 0; margin-bottom: 12px; font-size: 24px; }
     label { display: block; margin-top: 12px; font-weight: bold; font-size: 14px; }
     input, select, textarea, button { width: 100%; padding: 12px; margin-top: 6px; border-radius: 10px; border: 1px solid #cbd5e1; box-sizing: border-box; font-size: 15px; }
     button { background: #0f766e; color: white; border: none; font-weight: bold; cursor: pointer; margin-top: 16px; }
-    .top-actions { display: flex; gap: 8px; margin-bottom: 12px; }
-    #shareBtn { background: #0284c7; margin-top: 0; font-size: 14px; padding: 10px; }
+    .share-grid { display: flex; gap: 6px; margin-bottom: 14px; }
+    .share-btn { margin-top: 0; padding: 9px 6px; font-size: 12px; border-radius: 8px; flex: 1; text-align: center; }
+    .btn-wa { background: #16a34a; }
+    .btn-fb { background: #1877f2; }
+    .btn-all { background: #475569; }
     #result { margin-top: 20px; padding: 15px; background: #f8fafc; border-right: 4px solid #0f766e; border-radius: 8px; white-space: pre-line; line-height: 1.6; display: none; }
     .row { display: flex; gap: 10px; }
     .row > div { flex: 1; }
@@ -29,8 +36,10 @@
   <div class="container">
     <h1>🛡️ تطبيق الثقة</h1>
 
-    <div class="top-actions">
-      <button type="button" id="shareBtn" onclick="shareApp()">📤 مشاركة التطبيق عبر واتساب</button>
+    <div class="share-grid">
+      <button type="button" class="share-btn btn-wa" onclick="shareWhatsApp()">💬 واتساب</button>
+      <button type="button" class="share-btn btn-fb" onclick="shareFacebook()">📘 فيسبوك / ماسنجر</button>
+      <button type="button" class="share-btn btn-all" onclick="shareGeneral()">🔗 نسخ / مشاركة</button>
     </div>
 
     <label>رمز التفعيل (إن وجد):</label>
@@ -90,7 +99,8 @@
   </div>
 
   <script>
-    const WORKER_URL = "https://workers.dev";
+    const WORKER_HOST = "muddy-boat-132d.hamdyydarwish.workers.dev";
+    const WORKER_URL = "https://" + WORKER_HOST;
     let compressedBase64 = null;
 
     try {
@@ -102,9 +112,35 @@
       document.getElementById("currencyInput").value = select.options[select.selectedIndex].getAttribute("data-curr");
     }
 
-    function shareApp() {
-      const text = encodeURIComponent("افحص أسعار السلع والفواتير وشروط العقود بالذكاء الاصطناعي قبل الشراء لتجنب الغش عبر تطبيق الثقة:\n" + window.location.href);
-      window.open("https://wa.me" + text, "_blank");
+    const APP_SHARE_TEXT = "🛡️ تطبيق الثقة: افحص أسعار السلع، الفواتير، وشروط العقود بالذكاء الاصطناعي قبل الشراء لتجنب الغش والاحتيال:\n" + window.location.href;
+
+    function shareWhatsApp() {
+      window.open("https://whatsapp.com" + encodeURIComponent(APP_SHARE_TEXT), "_blank");
+    }
+
+    function shareFacebook() {
+      const url = encodeURIComponent(window.location.href);
+      const quote = encodeURIComponent("🛡️ تطبيق الثقة: افحص أسعار السلع، الفواتير، وشروط العقود بالذكاء الاصطناعي قبل الشراء لتجنب الغش.");
+      window.open("https://facebook.com" + url + "&quote=" + quote, "_blank");
+    }
+
+    async function shareGeneral() {
+      if (navigator.share) {
+        try {
+          await navigator.share({
+            title: "تطبيق الثقة - حماية المعاملات",
+            text: APP_SHARE_TEXT,
+            url: window.location.href
+          });
+          return;
+        } catch (e) {}
+      }
+      try {
+        await navigator.clipboard.writeText(APP_SHARE_TEXT);
+        alert("✅ تم نسخ رابط التطبيق ورسالة التعريف! يمكنك الآن لصقها في ماسنجر أو فيسبوك أو أي تطبيق.");
+      } catch (e) {
+        prompt("انسخ الرابط لمشاركته:", window.location.href);
+      }
     }
 
     function processFile(input) {
@@ -168,49 +204,3 @@
     function showHist(i) {
       const list = JSON.parse(localStorage.getItem("thiqah_history") || "[]");
       const resDiv = document.getElementById("result");
-      resDiv.style.display = "block";
-      resDiv.innerText = list[i].reply;
-    }
-
-    renderHistory();
-
-    async function analyzeTransaction() {
-      const accessCode = document.getElementById("accessCode").value.trim();
-      const country = document.getElementById("countrySelect").value;
-      const currency = document.getElementById("currencyInput").value;
-      const prompt = document.getElementById("promptInput").value.trim();
-      const resultDiv = document.getElementById("result");
-      const btn = document.getElementById("submitBtn");
-
-      if (!prompt && !compressedBase64) return alert("يرجى كتابة تفاصيل أو اختيار صورة للفحص.");
-
-      try { if (accessCode) localStorage.setItem("thiqah_code", accessCode); } catch (e) {}
-      btn.disabled = true;
-      btn.innerText = "⏳ جاري الفحص...";
-      resultDiv.style.display = "none";
-
-      try {
-        const res = await fetch(WORKER_URL, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ prompt, image: compressedBase64, accessCode, country, currency })
-        });
-        const data = await res.json();
-        resultDiv.style.display = "block";
-        if (data.error) {
-          resultDiv.innerText = "❌ " + data.error;
-        } else {
-          resultDiv.innerText = data.reply;
-          saveHistory(prompt, data.reply);
-        }
-      } catch (err) {
-        resultDiv.style.display = "block";
-        resultDiv.innerText = "❌ تعذر الاتصال بالخادم، تأكد من الإنترنت.";
-      } finally {
-        btn.disabled = false;
-        btn.innerText = "🔍 افحص المعاملة الآن";
-      }
-    }
-  </script>
-</body>
-</html>
