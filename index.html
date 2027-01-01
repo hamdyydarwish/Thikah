@@ -18,6 +18,12 @@
     #result { margin-top: 20px; padding: 15px; background: #f8fafc; border-right: 4px solid #0f766e; border-radius: 8px; white-space: pre-line; line-height: 1.6; display: none; }
     .row { display: flex; gap: 10px; }
     .row > div { flex: 1; }
+    .media-btn { background: #e6fffa; color: #0f766e; border: 1px solid #0f766e; text-align: center; padding: 10px; border-radius: 10px; cursor: pointer; font-weight: bold; font-size: 14px; margin-top: 6px; display: block; }
+    .media-btn:hover { background: #ccfbf1; }
+    #liveCameraContainer { display: none; text-align: center; margin-top: 10px; background: #000; padding: 10px; border-radius: 12px; }
+    #cameraStream { width: 100%; max-height: 320px; border-radius: 8px; object-fit: cover; }
+    #previewContainer { display: none; text-align: center; margin-top: 10px; }
+    #imagePreview { max-width: 100%; max-height: 220px; border-radius: 8px; border: 2px solid #0f766e; }
   </style>
 </head>
 <body>
@@ -54,8 +60,29 @@
     <label>اكتب تفاصيل السلعة، السعر، أو شروط الاتفاق:</label>
     <textarea id="promptInput" rows="3" placeholder="مثال: هاتف آيفون 15 مستعمل بسعر 3800 دينار..."></textarea>
 
-    <label>أو ارفع صورة الفاتورة / العقد / المنتج:</label>
-    <input type="file" id="imageInput" accept="image/*">
+    <label>صورة الفاتورة / العقد / المنتج (اختياري):</label>
+    <div class="row">
+      <div>
+        <button type="button" id="openLiveCameraBtn" class="media-btn">📷 الكاميرا الحية</button>
+      </div>
+      <div>
+        <label for="imageInput" class="media-btn">🖼️ اختيار صورة</label>
+        <input type="file" id="imageInput" accept="image/*" style="display:none;">
+      </div>
+    </div>
+
+    <div id="liveCameraContainer">
+      <video id="cameraStream" autoplay playsinline></video>
+      <div class="row" style="margin-top:8px;">
+        <button type="button" id="capturePhotoBtn" style="background:#16a34a; margin-top:0;">📸 التقاط</button>
+        <button type="button" id="closeCameraBtn" style="background:#dc2626; margin-top:0;">❌ إغلاق</button>
+      </div>
+    </div>
+
+    <div id="previewContainer">
+      <img id="imagePreview" src="" alt="معاينة الصورة">
+      <button type="button" id="removeImageBtn" style="background:#dc2626; padding:6px; font-size:13px; margin-top:6px;">🗑️ إزالة الصورة</button>
+    </div>
 
     <button onclick="analyzeTransaction()" id="submitBtn">🔍 افحص المعاملة الآن</button>
 
@@ -64,8 +91,10 @@
 
   <script>
     if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./S3.w.js');
-    }const WORKER_HOST = "muddy-boat-132d.hamdyydarwish.workers.dev";
+      navigator.serviceWorker.register('./S3.w.js');
+    }
+
+    const WORKER_HOST = "muddy-boat-132d.hamdyydarwish.workers.dev";
     const WORKER_URL = "https://" + WORKER_HOST;
 
     document.getElementById("accessCode").value = localStorage.getItem("thiqah_code") || "";
@@ -92,49 +121,106 @@
       }
     });
 
+    let currentStream = null;
+    let compressedBase64 = null;
+
+    const openCamBtn = document.getElementById('openLiveCameraBtn');
+    const camContainer = document.getElementById('liveCameraContainer');
+    const videoElement = document.getElementById('cameraStream');
+    const captureBtn = document.getElementById('capturePhotoBtn');
+    const closeCamBtn = document.getElementById('closeCameraBtn');
+    const imageInput = document.getElementById('imageInput');
+    const previewContainer = document.getElementById('previewContainer');
+    const imagePreview = document.getElementById('imagePreview');
+    const removeImageBtn = document.getElementById('removeImageBtn');
+
+    openCamBtn.addEventListener('click', async () => {
+      try {
+        currentStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: "environment" } },
+          audio: false
+        });
+        videoElement.srcObject = currentStream;
+        camContainer.style.display = 'block';
+        previewContainer.style.display = 'none';
+      } catch (err) {
+        alert("تعذر فتح الكاميرا داخل التطبيق. تأكد من منح الإذن أو استخدم زر 'اختيار صورة'.");
+      }
+    });
+
+    function stopCamera() {
+      if (currentStream) {
+        currentStream.getTracks().forEach(track => track.stop());
+        currentStream = null;
+      }
+      camContainer.style.display = 'none';
+    }
+
+    closeCamBtn.addEventListener('click', stopCamera);
+
+    function processAndCompress(sourceElement, isVideo) {
+      const canvas = document.createElement('canvas');
+      const MAX_WIDTH = 1024;
+      let width = isVideo ? sourceElement.videoWidth : sourceElement.width;
+      let height = isVideo ? sourceElement.videoHeight : sourceElement.height;
+
+      if (width > MAX_WIDTH) {
+        height *= MAX_WIDTH / width;
+        width = MAX_WIDTH;
+      }
+
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(sourceElement, 0, 0, width, height);
+
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.7);
+      compressedBase64 = dataUrl.split(",")[1];
+      imagePreview.src = dataUrl;
+      previewContainer.style.display = 'block';
+    }
+
+    captureBtn.addEventListener('click', () => {
+      processAndCompress(videoElement, true);
+      stopCamera();
+    });
+
+    imageInput.addEventListener('change', (event) => {
+      const file = event.target.files[0];
+      if (!file) return;
+      stopCamera();
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => processAndCompress(img, false);
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    removeImageBtn.addEventListener('click', () => {
+      compressedBase64 = null;
+      imageInput.value = "";
+      previewContainer.style.display = 'none';
+    });
+
     async function analyzeTransaction() {
       const accessCode = document.getElementById("accessCode").value.trim();
       const country = document.getElementById("countrySelect").value;
       const currency = document.getElementById("currencyInput").value;
       const prompt = document.getElementById("promptInput").value.trim();
-      const imageFile = document.getElementById("imageInput").files[0];
       const resultDiv = document.getElementById("result");
       const btn = document.getElementById("submitBtn");
 
       if (!accessCode) return alert("يرجى إدخال رمز التفعيل أولاً.");
-      if (!prompt && !imageFile) return alert("يرجى كتابة تفاصيل أو اختيار صورة للفحص.");
+      if (!prompt && !compressedBase64) return alert("يرجى كتابة تفاصيل أو التقاط/اختيار صورة للفحص.");
 
       localStorage.setItem("thiqah_code", accessCode);
       btn.disabled = true;
       btn.innerText = "⏳ جاري الفحص والتحقق...";
       resultDiv.style.display = "none";
 
-      let base64Image = null;
-      if (imageFile) {
-        base64Image = await new Promise((resolve) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(reader.result.split(",")[1]);
-          reader.readAsDataURL(imageFile);
-        });
-      }
-
       try {
         const res = await fetch(WORKER_URL, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ prompt, image: base64Image, accessCode, country, currency })
-        });
-        const data = await res.json();
-        resultDiv.style.display = "block";
-        resultDiv.innerText = data.error ? "❌ " + data.error : data.reply;
-      } catch (err) {
-        resultDiv.style.display = "block";
-        resultDiv.innerText = "❌ تعذر الاتصال بالخادم، تأكد من الإنترنت.";
-      } finally {
-        btn.disabled = false;
-        btn.innerText = "🔍 افحص المعاملة الآن";
-      }
-    }
-  </script>
-</body>
-</html>
