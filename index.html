@@ -1,196 +1,140 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>مساعد الثقة - حماية المستهلك الذكية</title>
-    <style>
-        * { box-sizing: border-box; }
-        body { font-family: system-ui, -apple-system, sans-serif; background: #f4f6f9; margin: 0; display: flex; flex-direction: column; height: 100dvh; color: #1e293b; overflow: hidden; }
-        header { background: #0f172a; color: white; padding: 14px; text-align: center; font-size: 1.15rem; font-weight: bold; flex-shrink: 0; }
-        #chatBox { flex: 1; overflow-y: auto; padding: 15px; display: flex; flex-direction: column; gap: 12px; }
-        .msg { max-width: 85%; padding: 12px 16px; border-radius: 14px; line-height: 1.6; font-size: 0.95rem; white-space: pre-wrap; word-wrap: break-word; }
-        .user { background: #0284c7; color: white; align-self: flex-start; border-bottom-right-radius: 4px; }
-        .bot { background: white; border: 1px solid #e2e8f0; align-self: flex-end; border-bottom-left-radius: 4px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
-        .preview-img { max-width: 200px; border-radius: 8px; margin-top: 8px; display: block; }
-        #previewBar { background: #e0f2fe; padding: 8px 15px; display: none; align-items: center; justify-content: space-between; font-size: 0.9rem; flex-shrink: 0; }
-        .controls { background: white; padding: 8px 10px; border-top: 1px solid #cbd5e1; display: flex; gap: 6px; align-items: center; flex-shrink: 0; width: 100%; }
-        input[type="text"] { flex: 1; min-width: 0; padding: 10px 14px; border: 1px solid #cbd5e1; border-radius: 25px; outline: none; font-size: 0.95rem; }
-        button { background: #0284c7; color: white; border: none; padding: 10px 14px; border-radius: 25px; cursor: pointer; font-size: 0.95rem; font-weight: bold; flex-shrink: 0; }
-        .icon-btn { background: #f1f5f9; color: #334155; padding: 10px; font-size: 1.2rem; }
-        button:disabled { background: #94a3b8; cursor: not-allowed; }
-        
-        /* شاشة الكاميرا الحية المدمجة */
-        #cameraModal { display: none; position: fixed; inset: 0; background: #000; z-index: 9999; flex-direction: column; justify-content: space-between; }
-        #videoFeed { width: 100%; height: 80%; object-fit: cover; }
-        .cam-actions { height: 20%; display: flex; justify-content: space-around; align-items: center; background: #0f172a; padding: 10px; }
-        .capture-btn { width: 68px; height: 68px; border-radius: 50%; background: white; border: 5px solid #38bdf8; }
-        .close-cam { background: #ef4444; color: white; padding: 10px 18px; border-radius: 20px; }
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>تطبيق الثقة - حماية المعاملات</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#0f766e">
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; background: #f0fdfa; color: #134e4a; margin: 0; padding: 16px; }
+    .container { max-width: 500px; margin: auto; background: #ffffff; padding: 20px; border-radius: 16px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
+    h1 { text-align: center; color: #0f766e; margin-top: 0; font-size: 24px; }
+    label { display: block; margin-top: 12px; font-weight: bold; font-size: 14px; }
+    input, select, textarea, button { width: 100%; padding: 12px; margin-top: 6px; border-radius: 10px; border: 1px solid #cbd5e1; box-sizing: border-box; font-size: 15px; }
+    button { background: #0f766e; color: white; border: none; font-weight: bold; cursor: pointer; margin-top: 16px; }
+    button:hover { background: #115e59; }
+    #installBtn { background: #d97706; display: none; margin-bottom: 12px; }
+    #result { margin-top: 20px; padding: 15px; background: #f8fafc; border-right: 4px solid #0f766e; border-radius: 8px; white-space: pre-line; line-height: 1.6; display: none; }
+    .row { display: flex; gap: 10px; }
+    .row > div { flex: 1; }
+  </style>
 </head>
 <body>
+  <div class="container">
+    <h1>🛡️ تطبيق الثقة</h1>
+    <button id="installBtn">📲 تثبيت التطبيق على شاشة الهاتف</button>
 
-<header>🛡️ مساعد «الثقة» الذكي</header>
+    <label>رمز التفعيل الخاص بك:</label>
+    <input type="password" id="accessCode" placeholder="أدخل رمز التفعيل...">
 
-<div id="chatBox">
-    <div class="msg bot">أهلاً بك في «الثقة». صوّر أي منتج، فاتورة، أو عقد، أو اكتب سؤالك وسأساعدك في فحص السعر والشروط قبل الشراء.</div>
-</div>
-
-<div id="previewBar">
-    <span>✅ تم التقاط الصورة وجاهزة للإرسال</span>
-    <button type="button" onclick="clearImage()" style="background:#ef4444; padding:4px 10px; font-size:0.8rem;">إلغاء</button>
-</div>
-
-<div class="controls">
-    <button type="button" class="icon-btn" onclick="openLiveCamera()" title="كاميرا مباشرة">📷</button>
-
-    <input type="file" id="galleryInput" accept="image/*" style="display: none;">
-    <button type="button" class="icon-btn" onclick="document.getElementById('galleryInput').click()" title="اختيار من المعرض">🖼️</button>
-
-    <input type="text" id="promptInput" placeholder="اكتب سؤالك أو أرسل الصورة...">
-    <button type="button" id="sendBtn" onclick="sendMessage()">إرسال</button>
-</div>
-
-<!-- نافذة الكاميرا الحية -->
-<div id="cameraModal">
-    <video id="videoFeed" autoplay playsinline></video>
-    <div class="cam-actions">
-        <button type="button" class="close-cam" onclick="closeLiveCamera()">إغلاق</button>
-        <button type="button" class="capture-btn" onclick="takeSnapshot()"></button>
-        <div style="width: 70px;"></div>
+    <div class="row">
+      <div>
+        <label>الدولة:</label>
+        <select id="countrySelect" onchange="updateCurrency()">
+          <option value="ليبيا" data-curr="الدينار الليبي (LYD)">🇱🇾 ليبيا</option>
+          <option value="مصر" data-curr="الجنيه المصري (EGP)">🇪🇬 مصر</option>
+          <option value="تونس" data-curr="الدينار التونسي (TND)">🇹🇳 تونس</option>
+          <option value="الجزائر" data-curr="الدينار الجزائري (DZD)">🇩🇿 الجزائر</option>
+          <option value="المغرب" data-curr="الدرهم المغربي (MAD)">🇲🇦 المغرب</option>
+          <option value="السعودية" data-curr="الريال السعودي (SAR)">🇸🇦 السعودية</option>
+          <option value="الإمارات" data-curr="الدرهم الإماراتي (AED)">🇦🇪 الإمارات</option>
+          <option value="الكويت" data-curr="الدينار الكويتي (KWD)">🇰🇼 الكويت</option>
+          <option value="قطر" data-curr="الريال القطري (QAR)">🇶🇦 قطر</option>
+          <option value="الأردن" data-curr="الدينار الأردني (JOD)">🇯🇴 الأردن</option>
+          <option value="العراق" data-curr="الدينار العراقي (IQD)">🇮🇶 العراق</option>
+        </select>
+      </div>
+      <div>
+        <label>العملة:</label>
+        <input type="text" id="currencyInput" value="الدينار الليبي (LYD)" readonly style="background:#f1f5f9;">
+      </div>
     </div>
-</div>
 
-<script>
-    const sub = "muddy-boat-132d.hamdyydarwish";
-    const WORKER_URL = "https://" + sub + ".workers.dev";
+    <label>اكتب تفاصيل السلعة، السعر، أو شروط الاتفاق:</label>
+    <textarea id="promptInput" rows="3" placeholder="مثال: هاتف آيفون 15 مستعمل بسعر 3800 دينار..."></textarea>
 
-    let currentBase64 = null;
-    let currentMimeType = "image/jpeg";
-    let currentDataUrl = null;
-    let mediaStream = null;
+    <label>أو ارفع صورة الفاتورة / العقد / المنتج:</label>
+    <input type="file" id="imageInput" accept="image/*">
 
-    // تشغيل الكاميرا الحية داخل التطبيق
-    async function openLiveCamera() {
-        try {
-            mediaStream = await navigator.mediaDevices.getUserMedia({
-                video: { facingMode: { ideal: "environment" } },
-                audio: false
-            });
-            const video = document.getElementById('videoFeed');
-            video.srcObject = mediaStream;
-            document.getElementById('cameraModal').style.display = 'flex';
-        } catch (err) {
-            alert("تعذر فتح الكاميرا المباشرة، تأكد من منح إذن الكاميرا للتطبيق من إعدادات الهاتف.");
-        }
+    <button onclick="analyzeTransaction()" id="submitBtn">🔍 افحص المعاملة الآن</button>
+
+    <div id="result"></div>
+  </div>
+
+  <script>
+    if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./S3.w.js');
+    }const WORKER_HOST = "muddy-boat-132d.hamdyydarwish.workers.dev";
+    const WORKER_URL = "https://" + WORKER_HOST;
+
+    document.getElementById("accessCode").value = localStorage.getItem("thiqah_code") || "";
+
+    function updateCurrency() {
+      const select = document.getElementById("countrySelect");
+      const curr = select.options[select.selectedIndex].getAttribute("data-curr");
+      document.getElementById("currencyInput").value = curr;
     }
 
-    function closeLiveCamera() {
-        if (mediaStream) {
-            mediaStream.getTracks().forEach(track => track.stop());
-            mediaStream = null;
-        }
-        document.getElementById('cameraModal').style.display = 'none';
-    }
-
-    function takeSnapshot() {
-        const video = document.getElementById('videoFeed');
-        const canvas = document.createElement('canvas');
-        const MAX_WIDTH = 1024;
-        let w = video.videoWidth;
-        let h = video.videoHeight;
-
-        if (w > MAX_WIDTH) {
-            h *= MAX_WIDTH / w;
-            w = MAX_WIDTH;
-        }
-        canvas.width = w;
-        canvas.height = h;
-        canvas.getContext('2d').drawImage(video, 0, 0, w, h);
-
-        currentDataUrl = canvas.toDataURL('image/jpeg', 0.8);
-        currentBase64 = currentDataUrl.split(',')[1];
-        currentMimeType = 'image/jpeg';
-
-        closeLiveCamera();
-        document.getElementById('previewBar').style.display = 'flex';
-    }
-
-    // اختيار صورة من الاستوديو
-    document.getElementById('galleryInput').addEventListener('change', function(e) {
-        const file = e.target.files[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = function(ev) {
-            const img = new Image();
-            img.onload = function() {
-                const canvas = document.createElement('canvas');
-                let w = img.width, h = img.height;
-                if (w > 1024) { h *= 1024 / w; w = 1024; }
-                canvas.width = w; canvas.height = h;
-                canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-                currentDataUrl = canvas.toDataURL('image/jpeg', 0.8);
-                currentBase64 = currentDataUrl.split(',')[1];
-                document.getElementById('previewBar').style.display = 'flex';
-            };
-            img.src = ev.target.result;
-        };
-        reader.readAsDataURL(file);
+    let deferredPrompt;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      document.getElementById('installBtn').style.display = 'block';
     });
 
-    function clearImage() {
-        currentBase64 = null;
-        currentDataUrl = null;
-        document.getElementById('galleryInput').value = "";
-        document.getElementById('previewBar').style.display = 'none';
+    document.getElementById('installBtn').addEventListener('click', async () => {
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        await deferredPrompt.userChoice;
+        deferredPrompt = null;
+        document.getElementById('installBtn').style.display = 'none';
+      }
+    });
+
+    async function analyzeTransaction() {
+      const accessCode = document.getElementById("accessCode").value.trim();
+      const country = document.getElementById("countrySelect").value;
+      const currency = document.getElementById("currencyInput").value;
+      const prompt = document.getElementById("promptInput").value.trim();
+      const imageFile = document.getElementById("imageInput").files[0];
+      const resultDiv = document.getElementById("result");
+      const btn = document.getElementById("submitBtn");
+
+      if (!accessCode) return alert("يرجى إدخال رمز التفعيل أولاً.");
+      if (!prompt && !imageFile) return alert("يرجى كتابة تفاصيل أو اختيار صورة للفحص.");
+
+      localStorage.setItem("thiqah_code", accessCode);
+      btn.disabled = true;
+      btn.innerText = "⏳ جاري الفحص والتحقق...";
+      resultDiv.style.display = "none";
+
+      let base64Image = null;
+      if (imageFile) {
+        base64Image = await new Promise((resolve) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result.split(",")[1]);
+          reader.readAsDataURL(imageFile);
+        });
+      }
+
+      try {
+        const res = await fetch(WORKER_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ prompt, image: base64Image, accessCode, country, currency })
+        });
+        const data = await res.json();
+        resultDiv.style.display = "block";
+        resultDiv.innerText = data.error ? "❌ " + data.error : data.reply;
+      } catch (err) {
+        resultDiv.style.display = "block";
+        resultDiv.innerText = "❌ تعذر الاتصال بالخادم، تأكد من الإنترنت.";
+      } finally {
+        btn.disabled = false;
+        btn.innerText = "🔍 افحص المعاملة الآن";
+      }
     }
-
-    function addMessage(text, sender, imgUrl = null) {
-        const box = document.getElementById('chatBox');
-        const div = document.createElement('div');
-        div.className = 'msg ' + sender;
-        div.textContent = text;
-        if (imgUrl) {
-            const img = document.createElement('img');
-            img.src = imgUrl;
-            img.className = 'preview-img';
-            div.appendChild(img);
-        }
-        box.appendChild(div);
-        box.scrollTop = box.scrollHeight;
-        return div;
-    }
-
-    async function sendMessage() {
-        const input = document.getElementById('promptInput');
-        const btn = document.getElementById('sendBtn');
-        const prompt = input.value.trim();
-
-        if (!prompt && !currentBase64) return;
-
-        addMessage(prompt || "📷 تم إرسال صورة للفحص", "user", currentDataUrl);
-        const payload = { prompt, imageBase64: currentBase64, mimeType: currentMimeType };
-
-        input.value = "";
-        clearImage();
-        btn.disabled = true;
-
-        const loading = addMessage("جاري الفحص والتحليل...", "bot");
-
-        try {
-            const res = await fetch(WORKER_URL, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(payload)
-            });
-            const data = await res.json();
-            loading.textContent = data.reply || data.error || "حدث خطأ.";
-        } catch (err) {
-            loading.textContent = "تعذر الاتصال بالخادم.";
-        } finally {
-            btn.disabled = false;
-        }
-    }
-</script>
+  </script>
 </body>
 </html>
