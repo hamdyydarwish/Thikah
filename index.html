@@ -4,8 +4,6 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>تطبيق الثقة - حماية المعاملات</title>
-  <meta property="og:title" content="🛡️ تطبيق الثقة - حماية المعاملات بالذكاء الاصطناعي">
-  <meta property="og:description" content="افحص أسعار السلع، الفواتير، وشروط العقود قبل الشراء لتجنب الغش والاحتيال.">
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#0f766e">
   <style>
@@ -24,11 +22,8 @@
     .row { display: flex; gap: 10px; }
     .row > div { flex: 1; }
     .media-btn { background: #e6fffa; color: #0f766e; border: 1px solid #0f766e; text-align: center; padding: 12px; border-radius: 10px; cursor: pointer; font-weight: bold; font-size: 14px; margin-top: 6px; display: block; }
-    #imgStatus { text-align: center; color: #0f766e; font-size: 13px; font-weight: bold; margin-top: 8px; display: none; }
     #previewContainer { display: none; text-align: center; margin-top: 12px; }
     #imagePreview { max-width: 100%; max-height: 220px; border-radius: 8px; border: 2px solid #0f766e; }
-    .history-box { margin-top: 24px; border-top: 1px solid #e2e8f0; padding-top: 14px; }
-    .history-item { background: #f1f5f9; padding: 10px; border-radius: 8px; margin-bottom: 8px; font-size: 13px; cursor: pointer; border-right: 3px solid #94a3b8; }
   </style>
 </head>
 <body>
@@ -36,9 +31,9 @@
     <h1>🛡️ تطبيق الثقة</h1>
 
     <div class="share-grid">
-      <button type="button" class="share-btn btn-wa" onclick="shareWhatsApp()">💬 واتساب</button>
-      <button type="button" class="share-btn btn-fb" onclick="shareFacebook()">📘 فيسبوك</button>
-      <button type="button" class="share-btn btn-all" onclick="shareNative()">📤 ماسنجر / الكل</button>
+      <button type="button" class="share-btn btn-wa" onclick="doShare('wa')">💬 واتساب</button>
+      <button type="button" class="share-btn btn-fb" onclick="doShare('fb')">📘 فيسبوك</button>
+      <button type="button" class="share-btn btn-all" onclick="doShare('all')">📤 مشاركة</button>
     </div>
 
     <label>رمز التفعيل (إن وجد):</label>
@@ -74,60 +69,26 @@
     <div class="row">
       <div>
         <label for="cameraInput" class="media-btn">📷 الكاميرا الحية</label>
-        <input type="file" id="cameraInput" accept="image/*" capture="environment" onchange="processFile(this)" style="display:none;">
+        <input type="file" id="cameraInput" accept="image/*" capture="environment" onchange="loadImg(this)" style="display:none;">
       </div>
       <div>
         <label for="galleryInput" class="media-btn">🖼️ اختيار صورة</label>
-        <input type="file" id="galleryInput" accept="image/*" onchange="processFile(this)" style="display:none;">
+        <input type="file" id="galleryInput" accept="image/*" onchange="loadImg(this)" style="display:none;">
       </div>
     </div>
 
-    <div id="imgStatus">⏳ جاري تجهيز وضغط الصورة...</div>
-
     <div id="previewContainer">
       <img id="imagePreview" src="" alt="معاينة">
-      <button type="button" onclick="clearImage()" style="background:#dc2626; padding:8px; font-size:13px; margin-top:8px;">🗑️ إزالة الصورة</button>
+      <button type="button" onclick="clearImg()" style="background:#dc2626; padding:8px; font-size:13px; margin-top:8px;">🗑️ إزالة الصورة</button>
     </div>
 
-    <button type="button" onclick="analyzeTransaction()" id="submitBtn">🔍 افحص المعاملة الآن</button>
+    <button type="button" onclick="sendReq()" id="submitBtn">🔍 افحص المعاملة الآن</button>
     <div id="result"></div>
-
-    <div class="history-box" id="historySection" style="display:none;">
-      <div style="font-size:14px; font-weight:bold; color:#0f766e; margin-bottom:8px;">📂 آخر الفحوصات المحفوظة:</div>
-      <div id="historyList"></div>
-    </div>
   </div>
 
   <script>
-    const PROTO = "https:" + "//";
-    const WORKER_URL = PROTO + "muddy-boat-132d" + ".hamdyydarwish" + ".workers.dev";
-    let compressedBase64 = null;
-
-    const pageUrl = window.location.href;
-    const shareMsg = "🛡️ تطبيق الثقة: افحص أسعار السلع، الفواتير، وشروط العقود بالذكاء الاصطناعي قبل الشراء لتجنب الغش:\n" + pageUrl;
-
-    function shareWhatsApp() {
-      window.location.href = PROTO + "api.whatsapp" + ".com/send?text=" + encodeURIComponent(shareMsg);
-    }
-
-    function shareFacebook() {
-      window.location.href = PROTO + "www.facebook" + ".com/sharer/sharer.php?u=" + encodeURIComponent(pageUrl);
-    }
-
-    async function shareNative() {
-      if (navigator.share) {
-        try {
-          await navigator.share({ title: "تطبيق الثقة", text: shareMsg, url: pageUrl });
-          return;
-        } catch (e) {}
-      }
-      if (navigator.clipboard) {
-        await navigator.clipboard.writeText(shareMsg);
-        alert("✅ تم نسخ الرابط! الصقه الآن في ماسنجر أو أي تطبيق.");
-      } else {
-        prompt("انسخ الرابط لمشاركته:", pageUrl);
-      }
-    }
+    const API_URL = ["https://", "muddy-boat-132d.", "hamdyydarwish.", "workers.dev"].join("");
+    let imgBase64 = null;
 
     try { document.getElementById("accessCode").value = localStorage.getItem("thiqah_code") || ""; } catch (e) {}
 
@@ -136,108 +97,83 @@
       document.getElementById("currencyInput").value = s.options[s.selectedIndex].getAttribute("data-curr");
     }
 
-    function processFile(input) {
+    async function doShare(type) {
+      const link = window.location.href;
+      const msg = "تطبيق الثقة لفحص السلع والعقود بالذكاء الاصطناعي:\n" + link;
+      if (type === "wa") {
+        window.location.href = ["https://", "https://whatsapp.com", "/send?text="].join("") + encodeURIComponent(msg);
+      } else if (type === "fb") {
+        window.location.href = ["https://", "https://facebook.com", "/sharer/sharer.php?u="].join("") + encodeURIComponent(link);
+      } else {
+        if (navigator.share) {
+          try { await navigator.share({ title: "تطبيق الثقة", text: msg, url: link }); return; } catch (e) {}
+        }
+        try {
+          await navigator.clipboard.writeText(msg);
+          alert("تم نسخ الرابط! الصقه في ماسنجر أو فيسبوك.");
+        } catch (e) {
+          prompt("انسخ الرابط:", link);
+        }
+      }
+    }
+
+    function loadImg(input) {
       const file = input.files && input.files[0];
       if (!file) return;
-
-      const statusEl = document.getElementById('imgStatus');
-      statusEl.style.display = 'block';
-      statusEl.innerText = "⏳ جاري تجهيز وضغط الصورة...";
-
-      const objectUrl = URL.createObjectURL(file);
-      const img = new Image();
-      img.onload = function() {
-        const canvas = document.createElement('canvas');
-        const MAX_WIDTH = 800;
-        let w = img.width, h = img.height;
-        if (w > MAX_WIDTH) { h *= MAX_WIDTH / w; w = MAX_WIDTH; }
-        canvas.width = w;
-        canvas.height = h;
-        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-
-        const dataUrl = canvas.toDataURL('image/jpeg', 0.65);
-        compressedBase64 = dataUrl.split(",")[1];
-        document.getElementById('imagePreview').src = dataUrl;
-        document.getElementById('previewContainer').style.display = 'block';
-        statusEl.style.display = 'none';
-        URL.revokeObjectURL(objectUrl);
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const img = new Image();
+        img.onload = function() {
+          const canvas = document.createElement("canvas");
+          let w = img.width, h = img.height;
+          if (w > 800) { h = Math.round(h * (800 / w)); w = 800; }
+          canvas.width = w;
+          canvas.height = h;
+          canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+          const out = canvas.toDataURL("image/jpeg", 0.65);
+          imgBase64 = out.split(",")[1];
+          document.getElementById("imagePreview").src = out;
+          document.getElementById("previewContainer").style.display = "block";
+        };
+        img.src = e.target.result;
       };
-      img.onerror = function() {
-        statusEl.innerText = "❌ تعذر قراءة الصورة، جرب اختيار صورة أخرى.";
-      };
-      img.src = objectUrl;
+      reader.readAsDataURL(file);
     }
 
-    function clearImage() {
-      compressedBase64 = null;
-      document.getElementById('cameraInput').value = "";
-      document.getElementById('galleryInput').value = "";
-      document.getElementById('previewContainer').style.display = 'none';
-      document.getElementById('imgStatus').style.display = 'none';
+    function clearImg() {
+      imgBase64 = null;
+      document.getElementById("cameraInput").value = "";
+      document.getElementById("galleryInput").value = "";
+      document.getElementById("previewContainer").style.display = "none";
     }
 
-    function saveHistory(title, reply) {
-      try {
-        let list = JSON.parse(localStorage.getItem("thiqah_history") || "[]");
-        list.unshift({ title: title || "فحص صورة", reply });
-        if (list.length > 5) list.pop();
-        localStorage.setItem("thiqah_history", JSON.stringify(list));
-        renderHistory();
-      } catch (e) {}
-    }
-
-    function renderHistory() {
-      try {
-        const list = JSON.parse(localStorage.getItem("thiqah_history") || "[]");
-        const sec = document.getElementById("historySection");
-        const container = document.getElementById("historyList");
-        if (!list.length) { sec.style.display = "none"; return; }
-        sec.style.display = "block";
-        container.innerHTML = list.map((item, i) => `<div class="history-item" onclick="showHist(${i})">${item.title.substring(0, 45)}...</div>`).join("");
-      } catch (e) {}
-    }
-
-    function showHist(i) {
-      const list = JSON.parse(localStorage.getItem("thiqah_history") || "[]");
-      const resDiv = document.getElementById("result");
-      resDiv.style.display = "block";
-      resDiv.innerText = list[i].reply;
-    }
-
-    renderHistory();
-
-    async function analyzeTransaction() {
+    async function sendReq() {
       const accessCode = document.getElementById("accessCode").value.trim();
       const country = document.getElementById("countrySelect").value;
       const currency = document.getElementById("currencyInput").value;
       const prompt = document.getElementById("promptInput").value.trim();
-      const resultDiv = document.getElementById("result");
+      const resBox = document.getElementById("result");
       const btn = document.getElementById("submitBtn");
 
-      if (!prompt && !compressedBase64) return alert("يرجى كتابة تفاصيل أو اختيار صورة للفحص.");
+      if (!prompt && !imgBase64) return alert("اكتب تفاصيل أو اختر صورة أولاً.");
       try { if (accessCode) localStorage.setItem("thiqah_code", accessCode); } catch (e) {}
 
       btn.disabled = true;
       btn.innerText = "⏳ جاري الفحص...";
-      resultDiv.style.display = "none";
+      resBox.style.display = "none";
 
       try {
-        const res = await fetch(WORKER_URL, {
+        const r = await fetch(API_URL, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ prompt, image: compressedBase64, accessCode, country, currency })
+          body: JSON.stringify({ prompt, image: imgBase64, accessCode, country, currency })
         });
-        const data = await res.json();
-        resultDiv.style.display = "block";
-        if (data.error) {
-          resultDiv.innerText = "❌ " + data.error;
-        } else {
-          resultDiv.innerText = data.reply;
-          saveHistory(prompt, data.reply);
-        }
+        const d = await r.json();
+        resBox.style.display = "block";
+        resBox.innerText = d.error ? "❌ " + d.error : d.reply;
       } catch (err) {
-        resultDiv.style.display = "block";
-        resultDiv.innerText = "❌ تعذر الاتصال بالخادم، تأكد من الإنترنت.";
+        resBox.style.display = "block";
+        resBox.innerText = "❌ تعذر الاتصال بالخادم.";
       } finally {
         btn.disabled = false;
         btn.innerText = "🔍 افحص المعاملة الآن";
