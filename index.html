@@ -19,6 +19,13 @@
         button { background: #0284c7; color: white; border: none; padding: 10px 14px; border-radius: 25px; cursor: pointer; font-size: 0.95rem; font-weight: bold; flex-shrink: 0; }
         .icon-btn { background: #f1f5f9; color: #334155; padding: 10px; font-size: 1.2rem; }
         button:disabled { background: #94a3b8; cursor: not-allowed; }
+        
+        /* شاشة الكاميرا الحية المدمجة */
+        #cameraModal { display: none; position: fixed; inset: 0; background: #000; z-index: 9999; flex-direction: column; justify-content: space-between; }
+        #videoFeed { width: 100%; height: 80%; object-fit: cover; }
+        .cam-actions { height: 20%; display: flex; justify-content: space-around; align-items: center; background: #0f172a; padding: 10px; }
+        .capture-btn { width: 68px; height: 68px; border-radius: 50%; background: white; border: 5px solid #38bdf8; }
+        .close-cam { background: #ef4444; color: white; padding: 10px 18px; border-radius: 20px; }
     </style>
 </head>
 <body>
@@ -30,16 +37,13 @@
 </div>
 
 <div id="previewBar">
-    <span id="imageName">✅ تم تجهيز الصورة للإرسال</span>
+    <span>✅ تم التقاط الصورة وجاهزة للإرسال</span>
     <button type="button" onclick="clearImage()" style="background:#ef4444; padding:4px 10px; font-size:0.8rem;">إلغاء</button>
 </div>
 
 <div class="controls">
-    <!-- زر فتح الكاميرا الخلفية مباشرة -->
-    <input type="file" id="cameraInput" accept="image/*" capture="environment" style="display: none;">
-    <button type="button" class="icon-btn" onclick="document.getElementById('cameraInput').click()" title="تصوير بالكاميرا">📷</button>
+    <button type="button" class="icon-btn" onclick="openLiveCamera()" title="كاميرا مباشرة">📷</button>
 
-    <!-- زر اختيار صورة من الاستوديو -->
     <input type="file" id="galleryInput" accept="image/*" style="display: none;">
     <button type="button" class="icon-btn" onclick="document.getElementById('galleryInput').click()" title="اختيار من المعرض">🖼️</button>
 
@@ -47,62 +51,104 @@
     <button type="button" id="sendBtn" onclick="sendMessage()">إرسال</button>
 </div>
 
-<script>const sub = "muddy-boat-132d.hamdyydarwish";
+<!-- نافذة الكاميرا الحية -->
+<div id="cameraModal">
+    <video id="videoFeed" autoplay playsinline></video>
+    <div class="cam-actions">
+        <button type="button" class="close-cam" onclick="closeLiveCamera()">إغلاق</button>
+        <button type="button" class="capture-btn" onclick="takeSnapshot()"></button>
+        <div style="width: 70px;"></div>
+    </div>
+</div>
+
+<script>
+    const sub = "muddy-boat-132d.hamdyydarwish";
     const WORKER_URL = "https://" + sub + ".workers.dev";
 
     let currentBase64 = null;
     let currentMimeType = "image/jpeg";
     let currentDataUrl = null;
+    let mediaStream = null;
 
-    function handleImageSelect(event) {
-        const file = event.target.files[0];
+    // تشغيل الكاميرا الحية داخل التطبيق
+    async function openLiveCamera() {
+        try {
+            mediaStream = await navigator.mediaDevices.getUserMedia({
+                video: { facingMode: { ideal: "environment" } },
+                audio: false
+            });
+            const video = document.getElementById('videoFeed');
+            video.srcObject = mediaStream;
+            document.getElementById('cameraModal').style.display = 'flex';
+        } catch (err) {
+            alert("تعذر فتح الكاميرا المباشرة، تأكد من منح إذن الكاميرا للتطبيق من إعدادات الهاتف.");
+        }
+    }
+
+    function closeLiveCamera() {
+        if (mediaStream) {
+            mediaStream.getTracks().forEach(track => track.stop());
+            mediaStream = null;
+        }
+        document.getElementById('cameraModal').style.display = 'none';
+    }
+
+    function takeSnapshot() {
+        const video = document.getElementById('videoFeed');
+        const canvas = document.createElement('canvas');
+        const MAX_WIDTH = 1024;
+        let w = video.videoWidth;
+        let h = video.videoHeight;
+
+        if (w > MAX_WIDTH) {
+            h *= MAX_WIDTH / w;
+            w = MAX_WIDTH;
+        }
+        canvas.width = w;
+        canvas.height = h;
+        canvas.getContext('2d').drawImage(video, 0, 0, w, h);
+
+        currentDataUrl = canvas.toDataURL('image/jpeg', 0.8);
+        currentBase64 = currentDataUrl.split(',')[1];
+        currentMimeType = 'image/jpeg';
+
+        closeLiveCamera();
+        document.getElementById('previewBar').style.display = 'flex';
+    }
+
+    // اختيار صورة من الاستوديو
+    document.getElementById('galleryInput').addEventListener('change', function(e) {
+        const file = e.target.files[0];
         if (!file) return;
-
         const reader = new FileReader();
-        reader.onload = function(e) {
+        reader.onload = function(ev) {
             const img = new Image();
             img.onload = function() {
                 const canvas = document.createElement('canvas');
-                const MAX_WIDTH = 1024;
-                let width = img.width;
-                let height = img.height;
-
-                if (width > MAX_WIDTH) {
-                    height *= MAX_WIDTH / width;
-                    width = MAX_WIDTH;
-                }
-
-                canvas.width = width;
-                canvas.height = height;
-                const ctx = canvas.getContext('2d');
-                ctx.drawImage(img, 0, 0, width, height);
-
+                let w = img.width, h = img.height;
+                if (w > 1024) { h *= 1024 / w; w = 1024; }
+                canvas.width = w; canvas.height = h;
+                canvas.getContext('2d').drawImage(img, 0, 0, w, h);
                 currentDataUrl = canvas.toDataURL('image/jpeg', 0.8);
                 currentBase64 = currentDataUrl.split(',')[1];
-                currentMimeType = 'image/jpeg';
-
                 document.getElementById('previewBar').style.display = 'flex';
             };
-            img.src = e.target.result;
+            img.src = ev.target.result;
         };
         reader.readAsDataURL(file);
-    }
-
-    document.getElementById('cameraInput').addEventListener('change', handleImageSelect);
-    document.getElementById('galleryInput').addEventListener('change', handleImageSelect);
+    });
 
     function clearImage() {
         currentBase64 = null;
         currentDataUrl = null;
-        document.getElementById('cameraInput').value = "";
         document.getElementById('galleryInput').value = "";
         document.getElementById('previewBar').style.display = 'none';
     }
 
     function addMessage(text, sender, imgUrl = null) {
-        const chatBox = document.getElementById('chatBox');
+        const box = document.getElementById('chatBox');
         const div = document.createElement('div');
-        div.className = `msg ${sender}`;
+        div.className = 'msg ' + sender;
         div.textContent = text;
         if (imgUrl) {
             const img = document.createElement('img');
@@ -110,48 +156,41 @@
             img.className = 'preview-img';
             div.appendChild(img);
         }
-        chatBox.appendChild(div);
-        chatBox.scrollTop = chatBox.scrollHeight;
+        box.appendChild(div);
+        box.scrollTop = box.scrollHeight;
         return div;
     }
 
     async function sendMessage() {
         const input = document.getElementById('promptInput');
-        const sendBtn = document.getElementById('sendBtn');
+        const btn = document.getElementById('sendBtn');
         const prompt = input.value.trim();
 
         if (!prompt && !currentBase64) return;
 
         addMessage(prompt || "📷 تم إرسال صورة للفحص", "user", currentDataUrl);
-        
-        const payload = {
-            prompt: prompt,
-            imageBase64: currentBase64,
-            mimeType: currentMimeType
-        };
+        const payload = { prompt, imageBase64: currentBase64, mimeType: currentMimeType };
 
         input.value = "";
         clearImage();
-        sendBtn.disabled = true;
+        btn.disabled = true;
 
-        const loadingMsg = addMessage("جاري الفحص والتحليل...", "bot");
+        const loading = addMessage("جاري الفحص والتحليل...", "bot");
 
         try {
-            const response = await fetch(WORKER_URL, {
+            const res = await fetch(WORKER_URL, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(payload)
             });
-
-            const data = await response.json();
-            loadingMsg.textContent = data.reply || data.error || "حدث خطأ غير متوقع.";
+            const data = await res.json();
+            loading.textContent = data.reply || data.error || "حدث خطأ.";
         } catch (err) {
-            loadingMsg.textContent = "تعذر الاتصال بالخادم، تأكد من رابط الـ Worker والإنترنت.";
+            loading.textContent = "تعذر الاتصال بالخادم.";
         } finally {
-            sendBtn.disabled = false;
+            btn.disabled = false;
         }
     }
 </script>
-
 </body>
 </html>
