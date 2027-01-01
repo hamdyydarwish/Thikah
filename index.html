@@ -16,7 +16,7 @@
     input, select, textarea, button { width: 100%; padding: 12px; margin-top: 6px; border-radius: 10px; border: 1px solid #cbd5e1; box-sizing: border-box; font-size: 15px; }
     button { background: #0f766e; color: white; border: none; font-weight: bold; cursor: pointer; margin-top: 16px; }
     .share-grid { display: flex; gap: 6px; margin-bottom: 14px; }
-    .share-btn { margin-top: 0; padding: 10px 6px; font-size: 12px; border-radius: 8px; flex: 1; text-align: center; text-decoration: none; color: white; font-weight: bold; display: inline-block; border: none; }
+    .share-btn { margin-top: 0; padding: 10px 6px; font-size: 12px; border-radius: 8px; flex: 1; text-align: center; color: white; font-weight: bold; border: none; cursor: pointer; }
     .btn-wa { background: #16a34a; }
     .btn-fb { background: #1877f2; }
     .btn-all { background: #475569; }
@@ -24,6 +24,7 @@
     .row { display: flex; gap: 10px; }
     .row > div { flex: 1; }
     .media-btn { background: #e6fffa; color: #0f766e; border: 1px solid #0f766e; text-align: center; padding: 12px; border-radius: 10px; cursor: pointer; font-weight: bold; font-size: 14px; margin-top: 6px; display: block; }
+    #imgStatus { text-align: center; color: #0f766e; font-size: 13px; font-weight: bold; margin-top: 8px; display: none; }
     #previewContainer { display: none; text-align: center; margin-top: 12px; }
     #imagePreview { max-width: 100%; max-height: 220px; border-radius: 8px; border: 2px solid #0f766e; }
     .history-box { margin-top: 24px; border-top: 1px solid #e2e8f0; padding-top: 14px; }
@@ -35,9 +36,9 @@
     <h1>🛡️ تطبيق الثقة</h1>
 
     <div class="share-grid">
-      <a id="waLink" href="#" target="_blank" class="share-btn btn-wa">💬 واتساب</a>
-      <a id="fbLink" href="#" target="_blank" class="share-btn btn-fb">📘 فيسبوك</a>
-      <button type="button" class="share-btn btn-all" onclick="shareAny()">📤 مشاركة / نسخ</button>
+      <button type="button" class="share-btn btn-wa" onclick="shareWhatsApp()">💬 واتساب</button>
+      <button type="button" class="share-btn btn-fb" onclick="shareFacebook()">📘 فيسبوك</button>
+      <button type="button" class="share-btn btn-all" onclick="shareNative()">📤 ماسنجر / الكل</button>
     </div>
 
     <label>رمز التفعيل (إن وجد):</label>
@@ -81,6 +82,8 @@
       </div>
     </div>
 
+    <div id="imgStatus">⏳ جاري تجهيز وضغط الصورة...</div>
+
     <div id="previewContainer">
       <img id="imagePreview" src="" alt="معاينة">
       <button type="button" onclick="clearImage()" style="background:#dc2626; padding:8px; font-size:13px; margin-top:8px;">🗑️ إزالة الصورة</button>
@@ -96,25 +99,31 @@
   </div>
 
   <script>
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.getRegistrations().then(regs => regs.forEach(r => r.unregister()));
-    }
-
-    const WORKER_URL = "https://workers.dev";
+    const PROTO = "https:" + "//";
+    const WORKER_URL = PROTO + "muddy-boat-132d" + ".hamdyydarwish" + ".workers.dev";
     let compressedBase64 = null;
 
     const pageUrl = window.location.href;
     const shareMsg = "🛡️ تطبيق الثقة: افحص أسعار السلع، الفواتير، وشروط العقود بالذكاء الاصطناعي قبل الشراء لتجنب الغش:\n" + pageUrl;
-    document.getElementById("waLink").href = "https://whatsapp.com" + encodeURIComponent(shareMsg);
-    document.getElementById("fbLink").href = "https://facebook.com" + encodeURIComponent(pageUrl);
 
-    async function shareAny() {
+    function shareWhatsApp() {
+      window.location.href = PROTO + "api.whatsapp" + ".com/send?text=" + encodeURIComponent(shareMsg);
+    }
+
+    function shareFacebook() {
+      window.location.href = PROTO + "www.facebook" + ".com/sharer/sharer.php?u=" + encodeURIComponent(pageUrl);
+    }
+
+    async function shareNative() {
       if (navigator.share) {
-        try { await navigator.share({ title: "تطبيق الثقة", text: shareMsg, url: pageUrl }); return; } catch (e) {}
+        try {
+          await navigator.share({ title: "تطبيق الثقة", text: shareMsg, url: pageUrl });
+          return;
+        } catch (e) {}
       }
       if (navigator.clipboard) {
         await navigator.clipboard.writeText(shareMsg);
-        alert("✅ تم نسخ الرابط ورسالة التعريف! الصقها الآن في ماسنجر أو أي تطبيق.");
+        alert("✅ تم نسخ الرابط! الصقه الآن في ماسنجر أو أي تطبيق.");
       } else {
         prompt("انسخ الرابط لمشاركته:", pageUrl);
       }
@@ -130,24 +139,33 @@
     function processFile(input) {
       const file = input.files && input.files[0];
       if (!file) return;
-      const reader = new FileReader();
-      reader.onload = function(e) {
-        const img = new Image();
-        img.onload = function() {
-          const canvas = document.createElement('canvas');
-          const MAX_WIDTH = 1024;
-          let w = img.width, h = img.height;
-          if (w > MAX_WIDTH) { h *= MAX_WIDTH / w; w = MAX_WIDTH; }
-          canvas.width = w; canvas.height = h;
-          canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-          const dataUrl = canvas.toDataURL('image/jpeg', 0.7);
-          compressedBase64 = dataUrl.split(",")[1];
-          document.getElementById('imagePreview').src = dataUrl;
-          document.getElementById('previewContainer').style.display = 'block';
-        };
-        img.src = e.target.result;
+
+      const statusEl = document.getElementById('imgStatus');
+      statusEl.style.display = 'block';
+      statusEl.innerText = "⏳ جاري تجهيز وضغط الصورة...";
+
+      const objectUrl = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = function() {
+        const canvas = document.createElement('canvas');
+        const MAX_WIDTH = 800;
+        let w = img.width, h = img.height;
+        if (w > MAX_WIDTH) { h *= MAX_WIDTH / w; w = MAX_WIDTH; }
+        canvas.width = w;
+        canvas.height = h;
+        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.65);
+        compressedBase64 = dataUrl.split(",")[1];
+        document.getElementById('imagePreview').src = dataUrl;
+        document.getElementById('previewContainer').style.display = 'block';
+        statusEl.style.display = 'none';
+        URL.revokeObjectURL(objectUrl);
       };
-      reader.readAsDataURL(file);
+      img.onerror = function() {
+        statusEl.innerText = "❌ تعذر قراءة الصورة، جرب اختيار صورة أخرى.";
+      };
+      img.src = objectUrl;
     }
 
     function clearImage() {
@@ -155,6 +173,7 @@
       document.getElementById('cameraInput').value = "";
       document.getElementById('galleryInput').value = "";
       document.getElementById('previewContainer').style.display = 'none';
+      document.getElementById('imgStatus').style.display = 'none';
     }
 
     function saveHistory(title, reply) {
@@ -188,9 +207,3 @@
     renderHistory();
 
     async function analyzeTransaction() {
-      const accessCode = document.getElementById("accessCode").value.trim();
-      const country = document.getElementById("countrySelect").value;
-      const currency = document.getElementById("currencyInput").value;
-      const prompt = document.getElementById("promptInput").value.trim();
-      const resultDiv = document.getElementById("result");
-      const btn = document.getElementById("submitBtn");
