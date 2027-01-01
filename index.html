@@ -93,29 +93,24 @@
     try { document.getElementById("accessCode").value = localStorage.getItem("thiqah_code") || ""; } catch (e) {}
 
     function updateCurrency() {
-      const s = document.getElementById("countrySelect");
-      document.getElementById("currencyInput").value = s.options[s.selectedIndex].getAttribute("data-curr");
-    }
-
-    async function doShare(type) {
+          async function doShare(type) {
       const link = window.location.href;
-      const msg = "تطبيق الثقة لفحص السلع والعقود بالذكاء الاصطناعي:\n" + link;
+      const msg = "🛡️ تطبيق الثقة: افحص أسعار السلع، الفواتير، وشروط العقود بالذكاء الاصطناعي قبل الشراء:\n" + link;
       if (type === "wa") {
-        window.location.href = ["https://", "https://whatsapp.com", "/send?text="].join("") + encodeURIComponent(msg);
+        window.open("https://whatsapp.com" + encodeURIComponent(msg), "_system");
       } else if (type === "fb") {
-        window.location.href = ["https://", "https://facebook.com", "/sharer/sharer.php?u="].join("") + encodeURIComponent(link);
+        window.open("https://facebook.com" + encodeURIComponent(link), "_system");
       } else {
-        if (navigator.share) {
-          try { await navigator.share({ title: "تطبيق الثقة", text: msg, url: link }); return; } catch (e) {}
-        }
         try {
           await navigator.clipboard.writeText(msg);
-          alert("تم نسخ الرابط! الصقه في ماسنجر أو فيسبوك.");
+          alert("✅ تم نسخ الرابط! الصقه الآن في ماسنجر أو واتساب أو فيسبوك.");
         } catch (e) {
-          prompt("انسخ الرابط:", link);
+          prompt("انسخ الرابط لمشاركته:", link);
         }
       }
-    }
+          }
+      
+    
 
     function loadImg(input) {
       const file = input.files && input.files[0];
